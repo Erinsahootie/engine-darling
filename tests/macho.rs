@@ -462,6 +462,8 @@ fn plan_env_drops_host_identity_vars() {
         [
             ("USER".into(), "u".into()),
             ("XDG_RUNTIME_DIR".into(), "/run/user/1000".into()),
+            ("XAUTHORITY".into(), "/run/user/1000/xauth".into()),
+            ("DISPLAY".into(), ":1".into()),
             ("TZ".into(), "UTC".into()),
             ("PATH".into(), "/usr/bin".into()),
             ("PATH".into(), "/bin".into()),
@@ -470,9 +472,12 @@ fn plan_env_drops_host_identity_vars() {
     )
     .unwrap();
     let names: Vec<&str> = plan.env.iter().map(|(k, _)| k.as_str()).collect();
-    assert!(
-        !names.contains(&"USER") && !names.contains(&"XDG_RUNTIME_DIR") && !names.contains(&"TZ")
-    );
+    assert!(!names.contains(&"USER") && !names.contains(&"TZ"));
+    // Display/session vars pass: HOME remap breaks ~/.Xauthority and
+    // the Wayland socket lives under XDG_RUNTIME_DIR (2026-12-29).
+    for k in ["DISPLAY", "XAUTHORITY", "XDG_RUNTIME_DIR"] {
+        assert!(names.contains(&k), "{k} must pass through");
+    }
     // Duplicate keys: exactly one PATH, last wins, deterministic.
     assert_eq!(plan.env.iter().filter(|(k, _)| k == "PATH").count(), 1);
     assert_eq!(

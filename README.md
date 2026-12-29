@@ -45,7 +45,11 @@ Std-only Rust, no dependencies. GPL-3.0-or-later (see `LICENSE`).
   `$HOME/.universal/containers/darling/<app>-<hash>` (FNV-1a hash,
   naming only), not the old shared `$HOME/.darling`; `--prefix`
   overrides. Environment is allowlisted (`PATH TERM LANG LC_*
-  DISPLAY WAYLAND_DISPLAY`), `HOME` mapped into the container,
+  DISPLAY WAYLAND_DISPLAY XAUTHORITY XDG_RUNTIME_DIR
+  XDG_SESSION_TYPE PULSE_SERVER` — display/session vars must pass
+  because HOME remapping breaks `~/.Xauthority` lookup; see
+  engine-dos 2026-12-29 no-window bug), `HOME` mapped into the
+  container,
   `DPREFIX` set by the plan — host secrets/identity vars don't leak.
 - **Dry-run by default**: `plan` prints JSON, runs nothing, and
   creates nothing; `--dry-run` is the explicit form, `--execute`

@@ -711,9 +711,24 @@ pub fn probe_darling_in(path_env: Option<&OsStr>, fallback_dirs: &[PathBuf]) -> 
 /// §6: `PATH`, `LANG`/`LC_*`, display vars while `display` is allowed;
 /// `HOME` is mapped into the container by the plan, never inherited).
 /// Everything else (tokens, secrets, host tooling vars, `USER`,
-/// `XDG_RUNTIME_DIR`, `TZ`) is dropped. `DPREFIX` is set explicitly
-/// by the plan, never inherited blindly.
-pub const ENV_ALLOWLIST: &[&str] = &["PATH", "TERM", "LANG", "DISPLAY", "WAYLAND_DISPLAY"];
+/// `TZ`) is dropped. `DPREFIX` is set explicitly by the plan, never
+/// inherited blindly. Display/session vars pass through because HOME
+/// is remapped into the container: without `XAUTHORITY` the default
+/// `~/.Xauthority` lookup misses the real cookie ("Authorization
+/// required", no window — engine-dos on Joel's box 2026-12-29), and
+/// without `XDG_RUNTIME_DIR` the Wayland/Pulse sockets are
+/// unreachable. `PULSE_SERVER` passes only when already set.
+pub const ENV_ALLOWLIST: &[&str] = &[
+    "PATH",
+    "TERM",
+    "LANG",
+    "DISPLAY",
+    "WAYLAND_DISPLAY",
+    "XAUTHORITY",
+    "XDG_RUNTIME_DIR",
+    "XDG_SESSION_TYPE",
+    "PULSE_SERVER",
+];
 
 pub fn env_allowed(name: &str) -> bool {
     ENV_ALLOWLIST.contains(&name) || name.starts_with("LC_")
