@@ -1,0 +1,9 @@
+[package]
+name = "engine-darling"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+description = "Universal (amd64 Debian Trixie) engine: inspect macOS Mach-O binaries and plan launches via Darling"
+
+# std-only by design: no dependencies.
+[dependencies]

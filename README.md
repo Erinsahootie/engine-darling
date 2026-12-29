@@ -1,0 +1,114 @@
+# engine-darling
+
+Universal-engine lane for **amd64 Debian Trixie**: run macOS Mach-O
+binaries via [Darling](https://docs.darlinghq.org/) (the Darwin/macOS
+compatibility layer for Linux). This crate is the thin, honest front
+end — Darling does the actual emulation; we decide whether a binary is
+even a candidate and build the launch plan.
+
+Std-only Rust, no dependencies. GPL-3.0-or-later (see `LICENSE`).
+
+## What it does (v0.1.0, smallest real round)
+
+- **Mach-O parse + spec descriptor**: thin32/thin64 (LE/BE) and
+  fat/fat64 universal binaries. AI-SPEC §4 rule 3 (matching
+  router/guardian): `macho` + `x86_64`/`i386` routes
+  `darling`/`macos-macho` — thin32 i386 accepts, and a fat binary
+  selects its x86_64 slice if present, else its i386 slice; a
+  non-x86-only binary (e.g. aarch64/arm64, ppc) reports
+  `vm-later`/`wrong-arch` and unrecognized bytes
+  `deny`/`unknown-format` — routes, not parse errors, and never a
+  plan. `qemu`/`wasm` are later engines, never approvable or named
+  in a plan here.
+  `inspect` prints that descriptor (`format`/`arch`/`bits`/`route`/
+  `reason`, plus `guardian_format:"mach-o"`/`guardian_arch` for the
+  guardian crate's older spelling) and exits 0 only when routable.
+  Slice bounds are validated against the file length; parsing works
+  from a 1 MiB header prefix, so huge binaries aren't read whole.
+- **Darling probe**: looks for `darling` (and a stray `darling-shell`)
+  on `PATH`. Absence is graceful — plans still build, marked
+  `"runnable":false`. (`darling shell` is a subcommand of the launcher.)
+- **Launch plan** (AI-SPEC §6): `route`/`engine` `darling`,
+  argv `<darling> shell /Volumes/SystemRoot<host-path> [args...]`
+  (host root is mounted at `/Volumes/SystemRoot` inside the prefix,
+  per Darling docs), `cwd` and `container_dir` = the absolute
+  `DPREFIX`, `guardian` = spec §5 foreign defaults
+  (display/audio allow; fs-read-home/fs-write-home/network/
+  clipboard/devices ask; fs-read-system/spawn-process deny),
+  `limits` 0/0. Default container is per-app+hash,
+  `$HOME/.universal/containers/darling/<app>-<hash>` (FNV-1a hash,
+  naming only), not the old shared `$HOME/.darling`; `--prefix`
+  overrides. Environment is allowlisted (`PATH TERM LANG LC_*
+  DISPLAY WAYLAND_DISPLAY`), `HOME` mapped into the container,
+  `DPREFIX` set by the plan — host secrets/identity vars don't leak.
+- **Dry-run by default**: `plan` prints JSON and runs nothing;
+  `--dry-run` is the explicit form, `--execute` the opt-in to spawn.
+
+## Usage
+
+```sh
+cargo build
+./target/debug/engine-darling probe
+./target/debug/engine-darling inspect /path/to/mach-o-binary
+./target/debug/engine-darling plan /path/to/mach-o-binary -- --some-flag
+./target/debug/engine-darling plan --prefix /home/you/.universal/containers/darling/work-0123456789abcdef \
+    /path/to/mach-o-binary -- arg1
+# only when Darling is installed and you mean it:
+./target/debug/engine-darling plan --execute /path/to/mach-o-binary
+```
+
+Example plan (Darling absent):
+
+```json
+{"route":"darling","engine":"darling","format":"macho","guardian_format":"mach-o","arch":"x86_64","bits":64,"reason":"macos-macho","argv":["darling","shell","/Volumes/SystemRoot/home/u/app"],"env":{...,"HOME":"/home/u/.universal/containers/darling/app-0123456789abcdef","DPREFIX":"/home/u/.universal/containers/darling/app-0123456789abcdef"},"cwd":"/home/u/.universal/containers/darling/app-0123456789abcdef","container_dir":"/home/u/.universal/containers/darling/app-0123456789abcdef","guardian":{"display":"allow",...,"fs-read-system":"deny","spawn-process":"deny"},"limits":{"timeout_secs":0,"memory_mb":0},"dry_run":true,"runnable":false,...}
+```
+
+## Tests
+
+Synthetic Mach-O headers (thin32 i386 accepted + plan, thin64
+x86_64/aarch64, fat i386/x86_64-preferred selection,
+wrong-arch/unknown descriptors,
+fat64, truncation, out-of-bounds slices), round-4 conformance
+vectors vs router/guardian verdicts (`tests/conformance.rs`),
+probe present/absent, plan §6 fields, per-app+hash container
+naming, env allowlist:
+
+```sh
+cargo test
+```
+
+## Roadblocks / honest limits
+
+- **Darling maturity**: Darling is not Wine-for-macOS yet. Command-line
+  tools are the realistic target; per the project, most GUI
+  applications will not run at the moment. Expect missing frameworks,
+  dyld/launchd gaps, and version skew against current macOS.
+- **GUI**: AppKit/Cocoa coverage is partial at best. A `.app` bundle
+  launching to a window is a stretch goal, not a v1 promise; this
+  engine currently plans a single executable, not bundle semantics
+  (`Info.plist`, resources, `open -a`).
+- **Codesign / notarization**: we do not verify code signatures,
+  entitlements, hardened-runtime flags, or notarization tickets, and
+  Darling's enforcement differs from macOS Gatekeeper. A signed,
+  notarized app may still fail inside Darling; an unsigned one is not
+  thereby trustworthy. Treat guest binaries as untrusted code — the
+  env allowlist limits leakage, it is not a sandbox.
+- **aarch64/ppc are out**: Apple-Silicon-only and PowerPC binaries
+  route `vm-later`/`wrong-arch` (no Rosetta equivalent; `qemu` is a
+  later engine, not approvable yet, and `wasm` likewise). i386
+  Mach-O accepts per §4 rule 3 with the same §5 foreign defaults
+  as x86_64; whether a given 32-bit guest actually runs under the
+  installed Darling is Darling's maturity limit, not a routing
+  refusal here.
+- **Prefix constraints**: `DPREFIX` must be absolute; Darling prefixes
+  are overlayfs-backed and cannot live on NFS/eCryptfs. First use
+  creates/initialises the prefix — that cost and its failure modes are
+  Darling's, surfaced here only as plan warnings.
+- **Unverified on this host**: Darling is not installed in the dev
+  sandbox, so the argv form and `/Volumes/SystemRoot` guest mapping
+  follow Darling's documentation, not a local run. First real proof
+  needs a Trixie amd64 box with Darling installed and a known x86_64
+  Mach-O CLI tool.
+- **Not yet**: `.app`/`.pkg`/`.dmg` handling, `darling exec` direct
+  mode, prefix lifecycle (`darling shutdown`/`status`), stdio/exit-code
+  fidelity checks, and any GUI/display plumbing beyond env passthrough.
