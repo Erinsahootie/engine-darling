@@ -41,8 +41,16 @@ Std-only Rust, no dependencies. GPL-3.0-or-later (see `LICENSE`).
   overrides. Environment is allowlisted (`PATH TERM LANG LC_*
   DISPLAY WAYLAND_DISPLAY`), `HOME` mapped into the container,
   `DPREFIX` set by the plan — host secrets/identity vars don't leak.
-- **Dry-run by default**: `plan` prints JSON and runs nothing;
-  `--dry-run` is the explicit form, `--execute` the opt-in to spawn.
+- **Dry-run by default**: `plan` prints JSON, runs nothing, and
+  creates nothing; `--dry-run` is the explicit form, `--execute`
+  the opt-in to spawn. On `--execute` the engine first creates the
+  container's **parent** directory
+  (`$HOME/.universal/containers/darling/`) — Darling creates and
+  initialises the prefix itself, but only if that parent already
+  exists (on-box proof below). The prefix/`cwd` is deliberately
+  not pre-created and not chdir'd into; that is Darling's to make.
+  If the parent cannot be created, or Darling is absent, nothing
+  is spawned (and, when Darling is absent, nothing is created).
 
 ## Usage
 
@@ -71,7 +79,13 @@ wrong-arch/unknown descriptors,
 fat64, truncation, out-of-bounds slices), round-4 conformance
 vectors vs router/guardian verdicts (`tests/conformance.rs`),
 probe present/absent, plan §6 fields, per-app+hash container
-naming, env allowlist:
+naming, env allowlist, container-parent creation
+(`tests/container_parent.rs`: parent chain created, prefix not,
+existing prefix untouched, blocked/relative/root prefixes refused)
+and CLI execute behaviour against a fake `darling` script
+(`tests/cli_execute.rs`: `--execute` creates the parent then
+Darling creates the prefix, dry-run creates/spawns nothing,
+blocked parent and missing Darling spawn nothing):
 
 ```sh
 cargo test
@@ -103,12 +117,22 @@ cargo test
 - **Prefix constraints**: `DPREFIX` must be absolute; Darling prefixes
   are overlayfs-backed and cannot live on NFS/eCryptfs. First use
   creates/initialises the prefix — that cost and its failure modes are
-  Darling's, surfaced here only as plan warnings.
-- **Unverified on this host**: Darling is not installed in the dev
-  sandbox, so the argv form and `/Volumes/SystemRoot` guest mapping
-  follow Darling's documentation, not a local run. First real proof
-  needs a Trixie amd64 box with Darling installed and a known x86_64
-  Mach-O CLI tool.
+  Darling's, surfaced here only as plan warnings. The one piece that
+  is ours: Darling cannot create the prefix when its parent
+  directory is missing, so `--execute` creates the parent first
+  (see proof note); a dry run creates nothing.
+- **On-box proof (Joel's box, 2026-12-28)**: `plan --execute` on a
+  Mach-O `echo` first failed — Darling could not create
+  `~/.universal/containers/darling/echo-<hash>` because
+  `~/.universal/containers/darling/` did not exist. Creating that
+  parent directory by hand fixed it: the guest printed
+  `HELLO UNIVERSAL` and exited 0, confirming the argv form and
+  `/Volumes/SystemRoot` guest mapping on a real Trixie amd64 box
+  with Darling installed. The engine now creates the parent itself
+  before spawning on `--execute` (parent only, never the prefix).
+  Darling is still not installed in the dev sandbox, so sandbox
+  tests use a fake `darling` script; GUI/`.app` behaviour remains
+  unproven.
 - **Not yet**: `.app`/`.pkg`/`.dmg` handling, `darling exec` direct
   mode, prefix lifecycle (`darling shutdown`/`status`), stdio/exit-code
   fidelity checks, and any GUI/display plumbing beyond env passthrough.

@@ -4,9 +4,13 @@
 //!   engine-darling inspect <mach-o-file>
 //!   engine-darling plan [--prefix <abs-path>] [--dry-run|--execute] <mach-o-file> [-- args...]
 //!
-//! `plan` is a dry run by default: it prints the JSON launch plan and
-//! runs nothing. `--execute` additionally spawns the planned argv with
-//! the allowlisted environment (and fails gracefully if Darling is absent).
+//! `plan` is a dry run by default: it prints the JSON launch plan,
+//! runs nothing, and creates nothing. `--execute` first creates the
+//! container's parent directory (Darling creates the prefix itself
+//! but cannot do so when e.g. `~/.universal/containers/darling/`
+//! is missing — on-box proof, 2026-12-28), then spawns the planned
+//! argv with the allowlisted environment (failing gracefully, and
+//! creating nothing, if Darling is absent).
 
 use engine_darling::{
     default_container_dir, descriptor_prefix, parse_prefix, probe_darling, Descriptor, Fnv1a64,
@@ -187,6 +191,14 @@ fn plan(args: &[String]) -> ExitCode {
     }
     if !plan.runnable() {
         eprintln!("plan: --execute requested but darling not found on PATH; nothing run");
+        return ExitCode::FAILURE;
+    }
+    // Darling creates/initialises the prefix (DPREFIX == cwd) itself
+    // but fails when its parent directory is missing, so ensure the
+    // parent — only the parent — before spawning. No chdir into
+    // plan.cwd: it does not exist until Darling creates it.
+    if let Err(e) = plan.ensure_container_parent() {
+        eprintln!("plan: {e}; nothing run");
         return ExitCode::FAILURE;
     }
     let status = std::process::Command::new(&plan.argv[0])

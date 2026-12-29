@@ -142,6 +142,18 @@ pub enum Error {
     RelativeBinaryPath {
         path: PathBuf,
     },
+    /// Prefix has no parent directory to ensure (e.g. `/`): refusing
+    /// is safer than handing Darling the filesystem root as DPREFIX.
+    InvalidPrefix {
+        prefix: PathBuf,
+    },
+    /// Creating the container's parent directory failed (a path
+    /// component is a file, permission denied, ...). The prefix
+    /// itself was not created and nothing was spawned.
+    CreateContainerParent {
+        path: PathBuf,
+        message: String,
+    },
 }
 
 impl fmt::Display for Error {
@@ -186,6 +198,20 @@ impl fmt::Display for Error {
                 write!(
                     f,
                     "binary path must be absolute for guest mapping, got {}",
+                    path.display()
+                )
+            }
+            Error::InvalidPrefix { prefix } => {
+                write!(
+                    f,
+                    "DPREFIX {} has no parent directory; refusing it as a container",
+                    prefix.display()
+                )
+            }
+            Error::CreateContainerParent { path, message } => {
+                write!(
+                    f,
+                    "cannot create container parent directory {}: {message}",
                     path.display()
                 )
             }
@@ -731,6 +757,61 @@ pub fn default_prefix(home: &Path) -> PathBuf {
     home.join(".darling")
 }
 
+/// Ensure the parent directory of the container (`DPREFIX`) exists,
+/// creating it (and any missing ancestors) if needed, and return it.
+///
+/// On-box proof (Joel's box, 2026-12-28): `plan --execute` failed
+/// because Darling cannot create
+/// `~/.universal/containers/darling/echo-<hash>` when
+/// `~/.universal/containers/darling/` does not exist yet; creating
+/// the parent by hand fixed it (`HELLO UNIVERSAL`, exit 0).
+///
+/// Only the parent is created, never the prefix itself: Darling
+/// creates/initialises the prefix on first use, and a pre-made
+/// empty directory could be mistaken for an existing prefix. The
+/// plan's `cwd` is the prefix, so it likewise must not be created
+/// or chdir'd into before Darling has made it. Call this only on
+/// the execute path, immediately before spawning — a dry run must
+/// create nothing. Idempotent when the parent (or a prefix Darling
+/// already made) exists; an existing prefix is left untouched.
+pub fn ensure_container_parent(prefix: &Path) -> Result<PathBuf, Error> {
+    if !prefix.is_absolute() {
+        return Err(Error::RelativePrefix {
+            prefix: prefix.to_path_buf(),
+        });
+    }
+    // `/` and `..`-ending paths have no final component: never a
+    // container (`/x/echo/..` would otherwise "ensure" `/x/echo`
+    // as the parent of a prefix that resolves to `/x`).
+    if prefix.file_name().is_none() {
+        return Err(Error::InvalidPrefix {
+            prefix: prefix.to_path_buf(),
+        });
+    }
+    let parent = match prefix.parent() {
+        Some(p) if !p.as_os_str().is_empty() => p.to_path_buf(),
+        _ => {
+            return Err(Error::InvalidPrefix {
+                prefix: prefix.to_path_buf(),
+            })
+        }
+    };
+    std::fs::create_dir_all(&parent).map_err(|e| Error::CreateContainerParent {
+        path: parent.clone(),
+        message: e.to_string(),
+    })?;
+    // create_dir_all can report success while a racing/non-directory
+    // entry sits there on some paths; verify before handing Darling
+    // a parent it cannot create the prefix inside.
+    if !parent.is_dir() {
+        return Err(Error::CreateContainerParent {
+            path: parent,
+            message: "exists but is not a directory".to_string(),
+        });
+    }
+    Ok(parent)
+}
+
 /// Guest-side path of a host binary inside Darling: the host root
 /// filesystem is mounted at `/Volumes/SystemRoot` in the prefix
 /// (per Darling docs), so `/home/u/app` is `/Volumes/SystemRoot/home/u/app`.
@@ -771,6 +852,15 @@ impl LaunchPlan {
         self.probe.found()
     }
 
+    /// Execute-path only: ensure this plan's container parent
+    /// directory exists before spawning (see
+    /// [`ensure_container_parent`]). Creates the parent of
+    /// `prefix`/`cwd`, never the prefix/`cwd` itself — Darling
+    /// creates that. Never call this for a dry run.
+    pub fn ensure_container_parent(&self) -> Result<PathBuf, Error> {
+        ensure_container_parent(&self.prefix)
+    }
+
     /// Build a plan from an already-parsed Mach-O. `env_source` is the
     /// host environment to filter through the allowlist (pass
     /// `std::env::vars()` in the CLI).
@@ -794,6 +884,9 @@ impl LaunchPlan {
         }
         if !prefix.is_absolute() {
             return Err(Error::RelativePrefix { prefix });
+        }
+        if prefix.file_name().is_none() {
+            return Err(Error::InvalidPrefix { prefix });
         }
         let guest = guest_path(&binary)?;
         Ok(Self::assemble(
@@ -845,7 +938,7 @@ impl LaunchPlan {
                 .to_string(),
         );
         warnings.push(
-            "prefix is created/initialised by Darling on first use; overlayfs-backed, so keep it off NFS/eCryptfs"
+            "prefix is created/initialised by Darling on first use; --execute first creates its parent directory (dry-run creates nothing); overlayfs-backed, so keep it off NFS/eCryptfs"
                 .to_string(),
         );
         warnings.push(
