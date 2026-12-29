@@ -26,7 +26,13 @@ Std-only Rust, no dependencies. GPL-3.0-or-later (see `LICENSE`).
   Slice bounds are validated against the file length; parsing works
   from a 1 MiB header prefix, so huge binaries aren't read whole.
 - **Darling probe**: looks for `darling` (and a stray `darling-shell`)
-  on `PATH`. Absence is graceful — plans still build, marked
+  on `PATH` first, then in known install locations
+  (`/opt/darling/bin`, `/usr/local/bin`, `/usr/bin`, `/bin`,
+  `/opt/local/bin`, `$HOME/.local/bin`). Darling's packages install
+  under `/opt/darling/bin`, which is not reliably on the probe
+  process's `PATH` (Joel's box, 2026-12-29: `command -v darling`
+  found `/opt/darling/bin/darling` while a PATH-only probe returned
+  nulls). Absence is graceful — plans still build, marked
   `"runnable":false`. (`darling shell` is a subcommand of the launcher.)
 - **Launch plan** (AI-SPEC §6): `route`/`engine` `darling`,
   argv `<darling> shell /Volumes/SystemRoot<host-path> [args...]`
@@ -78,7 +84,9 @@ x86_64/aarch64, fat i386/x86_64-preferred selection,
 wrong-arch/unknown descriptors,
 fat64, truncation, out-of-bounds slices), round-4 conformance
 vectors vs router/guardian verdicts (`tests/conformance.rs`),
-probe present/absent, plan §6 fields, per-app+hash container
+probe present/absent, probe known-location fallback with a fake
+`/opt/darling/bin` layout (PATH precedence, non-executable ignored),
+plan §6 fields, per-app+hash container
 naming, env allowlist, container-parent creation
 (`tests/container_parent.rs`: parent chain created, prefix not,
 existing prefix untouched, blocked/relative/root prefixes refused)

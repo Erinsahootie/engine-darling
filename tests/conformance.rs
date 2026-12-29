@@ -242,7 +242,7 @@ fn darling_plan_for_x86_64_and_i386_never_later_engines() {
             &[],
             PathBuf::from("/home/u/.universal/containers/darling/app-0123456789abcdef"),
             [],
-            probe_darling(Some(&OsString::from("/nonexistent-dir-xyz"))),
+            probe_darling_in(Some(&OsString::from("/nonexistent-dir-xyz")), &[]),
         )
         .unwrap();
         let j = plan.to_json();
@@ -292,7 +292,7 @@ fn hand_assembled_non_x86_macho_cannot_plan() {
             &[],
             PathBuf::from("/home/u/.universal/containers/darling/app-0123456789abcdef"),
             [],
-            probe_darling(Some(&OsString::from("/nonexistent-dir-xyz"))),
+            probe_darling_in(Some(&OsString::from("/nonexistent-dir-xyz")), &[]),
         )
         .unwrap_err();
         assert!(

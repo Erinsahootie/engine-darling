@@ -10,7 +10,8 @@
 //! ...) -> `vm-later` / `wrong-arch`, never a plan; unknown bytes ->
 //! `deny` / `unknown-format`; `qemu`/`wasm` are later engines and
 //! never approvable here),
-//! probe for `darling` on PATH, and emit a dry-run-by-default
+//! probe for `darling` on PATH / in known install locations
+//! (`/opt/darling/bin`, …), and emit a dry-run-by-default
 //! launch plan as JSON (AI-SPEC §6 fields, §5 guardian defaults).
 //!
 //! Vocabulary: spec names are normative (`format:"macho"`,
@@ -591,8 +592,9 @@ fn parse_fat(
     Ok((if is64 { Kind::Fat64 } else { Kind::Fat }, slices))
 }
 
-/// Result of looking for Darling on PATH. Absence is normal, not an error:
-/// the plan still builds, marked not-runnable.
+/// Result of looking for Darling on PATH and in known install
+/// locations. Absence is normal, not an error: the plan still
+/// builds, marked not-runnable.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DarlingProbe {
     /// Path to the `darling` launcher, if found.
@@ -630,6 +632,38 @@ fn find_on_path(name: &str, path_env: &OsStr) -> Option<PathBuf> {
     None
 }
 
+fn find_in_dirs(name: &str, dirs: &[PathBuf]) -> Option<PathBuf> {
+    dirs.iter()
+        .map(|dir| dir.join(name))
+        .find(|cand| is_executable_file(cand))
+}
+
+/// Directories probed when `darling`/`darling-shell` are not on
+/// PATH. Darling's own packages install under `/opt/darling/bin`
+/// (seen on Joel's Trixie box, 2026-12-29: `command -v darling`
+/// found it there while a PATH-only probe returned null — the
+/// interactive shell had it on PATH, the probe process did not
+/// reliably). The rest are the usual system/local bin dirs, plus
+/// `$HOME/.local/bin` for per-user installs.
+pub fn known_darling_dirs() -> Vec<PathBuf> {
+    let mut dirs: Vec<PathBuf> = [
+        "/opt/darling/bin",
+        "/usr/local/bin",
+        "/usr/bin",
+        "/bin",
+        "/opt/local/bin",
+    ]
+    .iter()
+    .map(PathBuf::from)
+    .collect();
+    if let Some(home) = std::env::var_os("HOME") {
+        if !home.is_empty() {
+            dirs.push(PathBuf::from(home).join(".local/bin"));
+        }
+    }
+    dirs
+}
+
 #[cfg(unix)]
 fn is_executable_file(p: &Path) -> bool {
     use std::os::unix::fs::PermissionsExt;
@@ -643,20 +677,33 @@ fn is_executable_file(p: &Path) -> bool {
     p.is_file()
 }
 
-/// Probe PATH (or the process PATH when `path_env` is None) for Darling.
+/// Probe for Darling: PATH first (the process PATH when
+/// `path_env` is None), then the known install locations in
+/// `known_darling_dirs()`. An explicit `path_env` still gets the
+/// known-location fallback — that is the point of the fix — so
+/// tests that need a hermetic probe use `probe_darling_in` with
+/// their own fallback dirs.
 pub fn probe_darling(path_env: Option<&OsStr>) -> DarlingProbe {
+    probe_darling_in(path_env, &known_darling_dirs())
+}
+
+/// `probe_darling` with caller-supplied fallback directories
+/// (searched after PATH, in order). Hermetic seam for tests with
+/// a fake install layout.
+pub fn probe_darling_in(path_env: Option<&OsStr>, fallback_dirs: &[PathBuf]) -> DarlingProbe {
     let owned;
     let path_env: &OsStr = match path_env {
         Some(p) => p,
         None => {
             owned = std::env::var_os("PATH").unwrap_or_default();
-            // Leak-free trick not available; recurse with owned value.
-            return probe_darling(Some(&owned));
+            return probe_darling_in(Some(&owned), fallback_dirs);
         }
     };
     DarlingProbe {
-        darling: find_on_path("darling", path_env),
-        darling_shell_binary: find_on_path("darling-shell", path_env),
+        darling: find_on_path("darling", path_env)
+            .or_else(|| find_in_dirs("darling", fallback_dirs)),
+        darling_shell_binary: find_on_path("darling-shell", path_env)
+            .or_else(|| find_in_dirs("darling-shell", fallback_dirs)),
     }
 }
 

@@ -108,7 +108,7 @@ fn slice_out_of_bounds_rejected() {
 
 #[test]
 fn probe_absent_is_graceful() {
-    let p = probe_darling(Some(&OsString::from("/nonexistent-dir-xyz")));
+    let p = probe_darling_in(Some(&OsString::from("/nonexistent-dir-xyz")), &[]);
     assert!(!p.found());
     assert!(!p.shell_available());
     assert!(p.to_json().contains("\"darling\":null"));
@@ -123,10 +123,69 @@ fn probe_finds_fake_darling() {
     let fake = dir.join("darling");
     std::fs::write(&fake, "#!/bin/sh\nexit 0\n").unwrap();
     std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).unwrap();
-    let p = probe_darling(Some(&dir.clone().into_os_string()));
+    let p = probe_darling_in(Some(&dir.clone().into_os_string()), &[]);
     assert_eq!(p.darling, Some(fake));
     assert!(p.shell_available());
     std::fs::remove_dir_all(&dir).ok();
+}
+
+#[cfg(unix)]
+fn fake_exe(dir: &std::path::Path, name: &str) -> PathBuf {
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::create_dir_all(dir).unwrap();
+    let fake = dir.join(name);
+    std::fs::write(&fake, "#!/bin/sh\nexit 0\n").unwrap();
+    std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).unwrap();
+    fake
+}
+
+/// Regression (Joel's box, 2026-12-29): Darling installed at
+/// /opt/darling/bin/darling, PATH-only probe returned nulls.
+/// The fallback dirs must find launcher + shell with an empty PATH.
+#[test]
+#[cfg(unix)]
+fn probe_finds_darling_in_known_location_layout() {
+    let root = std::env::temp_dir().join(format!("engine-darling-opt-{}", std::process::id()));
+    let bin = root.join("opt/darling/bin");
+    let fake = fake_exe(&bin, "darling");
+    let fake_shell = fake_exe(&bin, "darling-shell");
+    let p = probe_darling_in(Some(&OsString::from("/nonexistent-dir-xyz")), &[bin]);
+    assert_eq!(p.darling, Some(fake));
+    assert_eq!(p.darling_shell_binary, Some(fake_shell));
+    assert!(p.found());
+    assert!(p.shell_available());
+    std::fs::remove_dir_all(&root).ok();
+}
+
+#[test]
+#[cfg(unix)]
+fn probe_path_wins_over_fallback_and_nonexec_ignored() {
+    use std::os::unix::fs::PermissionsExt;
+    let root = std::env::temp_dir().join(format!("engine-darling-prec-{}", std::process::id()));
+    let path_dir = root.join("pathbin");
+    let fallback_dir = root.join("opt/darling/bin");
+    let on_path = fake_exe(&path_dir, "darling");
+    fake_exe(&fallback_dir, "darling");
+    // Non-executable darling-shell in fallback must not count.
+    let shell = fallback_dir.join("darling-shell");
+    std::fs::write(&shell, "not a program\n").unwrap();
+    std::fs::set_permissions(&shell, std::fs::Permissions::from_mode(0o644)).unwrap();
+    let p = probe_darling_in(
+        Some(&path_dir.clone().into_os_string()),
+        &[fallback_dir],
+    );
+    assert_eq!(p.darling, Some(on_path));
+    assert_eq!(p.darling_shell_binary, None);
+    assert!(p.shell_available()); // via launcher subcommand
+    std::fs::remove_dir_all(&root).ok();
+}
+
+#[test]
+fn known_dirs_include_opt_darling() {
+    let dirs = known_darling_dirs();
+    assert!(dirs.contains(&PathBuf::from("/opt/darling/bin")));
+    assert!(dirs.contains(&PathBuf::from("/usr/local/bin")));
+    assert!(dirs.contains(&PathBuf::from("/usr/bin")));
 }
 
 fn sample_plan() -> LaunchPlan {
@@ -143,7 +202,7 @@ fn sample_plan() -> LaunchPlan {
             ("SECRET_TOKEN".to_string(), "nope".to_string()),
             ("DPREFIX".to_string(), "/evil/relative".to_string()),
         ],
-        probe_darling(Some(&OsString::from("/nonexistent-dir-xyz"))),
+        probe_darling_in(Some(&OsString::from("/nonexistent-dir-xyz")), &[]),
     )
     .unwrap()
 }
@@ -199,7 +258,7 @@ fn plan_rejects_relative_prefix_and_binary() {
         &[],
         PathBuf::from("relative/prefix"),
         [],
-        probe_darling(Some(&OsString::from("/nonexistent"))),
+        probe_darling_in(Some(&OsString::from("/nonexistent")), &[]),
     )
     .unwrap_err();
     assert!(matches!(err, Error::RelativePrefix { .. }));
@@ -210,7 +269,7 @@ fn plan_rejects_relative_prefix_and_binary() {
         &[],
         PathBuf::from("/home/u/.darling"),
         [],
-        probe_darling(Some(&OsString::from("/nonexistent"))),
+        probe_darling_in(Some(&OsString::from("/nonexistent")), &[]),
     )
     .unwrap_err();
     assert!(matches!(err, Error::RelativeBinaryPath { .. }));
@@ -257,7 +316,7 @@ fn thin32_i386_accepted_darling() {
         &[],
         PathBuf::from("/home/u/.universal/containers/darling/oldapp-0123456789abcdef"),
         [],
-        probe_darling(Some(&OsString::from("/nonexistent-dir-xyz"))),
+        probe_darling_in(Some(&OsString::from("/nonexistent-dir-xyz")), &[]),
     )
     .unwrap();
     let j = plan.to_json();
@@ -407,7 +466,7 @@ fn plan_env_drops_host_identity_vars() {
             ("PATH".into(), "/usr/bin".into()),
             ("PATH".into(), "/bin".into()),
         ],
-        probe_darling(Some(&OsString::from("/nonexistent"))),
+        probe_darling_in(Some(&OsString::from("/nonexistent")), &[]),
     )
     .unwrap();
     let names: Vec<&str> = plan.env.iter().map(|(k, _)| k.as_str()).collect();
