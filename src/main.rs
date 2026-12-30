@@ -26,8 +26,9 @@ use engine_darling::gui_detect::{assess_owned, DisplayEnv};
 use engine_darling::host_libs::{default_host_lib_dirs, inspect as inspect_host_libs};
 use engine_darling::pkg_dmg::{extraction_plan, inspect_path};
 use engine_darling::{
-    default_container_dir, descriptor_prefix, guardian_ask_capabilities, linked_libraries,
-    parse_prefix, probe_darling, Descriptor, Fnv1a64, LaunchPlan, MachO,
+    default_container_dir_fitting, descriptor_prefix, guardian_ask_capabilities, linked_libraries,
+    parse_prefix, prefix_socket_too_long, probe_darling, Descriptor, Fnv1a64, LaunchPlan, MachO,
+    MAX_SOCKET_PATH_BYTES,
 };
 use std::io::{BufRead, BufReader, Read};
 use std::path::PathBuf;
@@ -296,7 +297,7 @@ fn plan(args: &[String]) -> ExitCode {
                 .map(|s| s.to_string_lossy().into_owned())
                 .unwrap_or_else(|| "app".to_string());
             match hash_file(&binary) {
-                Ok(hash) => default_container_dir(&home, &app, &hash),
+                Ok(hash) => default_container_dir_fitting(&home, &app, &hash),
                 Err(e) => {
                     eprintln!("plan: {e}");
                     return ExitCode::FAILURE;
@@ -340,6 +341,18 @@ fn plan(args: &[String]) -> ExitCode {
     eprintln!("plan: guardian ask accepted once: {}", ask.join(", "));
     if !plan.runnable() {
         eprintln!("plan: --execute requested but darling not found on PATH; nothing run");
+        return ExitCode::FAILURE;
+    }
+    // darlingserver's socket lives in the prefix and sun_path caps
+    // it at 107 bytes; refuse before creating/spawning anything
+    // rather than half-creating a prefix Darling then abandons.
+    if let Some((socket, len)) = prefix_socket_too_long(&plan.prefix) {
+        eprintln!(
+            "plan: darlingserver socket path is {len} bytes, over the \
+             {MAX_SOCKET_PATH_BYTES}-byte limit: {}; use a shorter \
+             --prefix; nothing run",
+            socket.display()
+        );
         return ExitCode::FAILURE;
     }
     // Darling creates/initialises the prefix (DPREFIX == cwd) itself

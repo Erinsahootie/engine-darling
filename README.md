@@ -34,6 +34,13 @@ Std-only Rust, no dependencies. GPL-3.0-or-later (see `LICENSE`).
   found `/opt/darling/bin/darling` while a PATH-only probe returned
   nulls). Absence is graceful — plans still build, marked
   `"runnable":false`. (`darling shell` is a subcommand of the launcher.)
+  `UNIVERSAL_DARLING_DIRS` (colon list, empty = PATH only) replaces
+  the known-location fallback. `--execute` also refuses up front
+  when `$DPREFIX/.darlingserver.sock` would exceed the 107-byte
+  `sun_path` limit — use a shorter `--prefix` (Joel's box,
+  2026-12-30: 119-byte socket path, darlingserver died mid-setup).
+  The default container auto-shortens to `$HOME/.u/d/<app>-<hash>`
+  when the standard layout would bust the limit.
 - **Launch plan** (AI-SPEC §6): `route`/`engine` `darling`,
   argv `<darling> shell /Volumes/SystemRoot<host-path> [args...]`
   (host root is mounted at `/Volumes/SystemRoot` inside the prefix,

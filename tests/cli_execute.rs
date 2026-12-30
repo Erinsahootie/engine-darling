@@ -24,10 +24,9 @@ struct Fixture {
 
 fn fixture(name: &str) -> Fixture {
     let n = COUNTER.fetch_add(1, Ordering::SeqCst);
-    let root = std::env::temp_dir().join(format!(
-        "engine-darling-cli-{name}-{}-{n}",
-        std::process::id()
-    ));
+    // Short root: the default container under home must fit the
+    // 107-byte darlingserver socket limit (see overlong test).
+    let root = std::env::temp_dir().join(format!("ed-{name}-{}-{n}", std::process::id()));
     std::fs::remove_dir_all(&root).ok();
     let home = root.join("home");
     let bin_dir = root.join("bin");
@@ -78,6 +77,10 @@ impl Fixture {
             .env_clear()
             .env("HOME", &self.home)
             .env("PATH", path)
+            // Hermetic probe: no known-location fallback, or a box
+            // with real Darling in /opt/darling/bin (Joel's) makes
+            // the "without darling" test spawn the real thing.
+            .env("UNIVERSAL_DARLING_DIRS", "")
             .output()
             .unwrap()
     }
@@ -269,6 +272,64 @@ fn execute_without_accept_guardian_ask_refuses_and_creates_nothing() {
         stderr(&out)
     );
     assert!(!fx.marker.exists());
+    std::fs::remove_dir_all(&fx.root).ok();
+}
+
+#[test]
+fn execute_with_overlong_prefix_refuses_before_spawning() {
+    // darlingserver socket = $DPREFIX/.darlingserver.sock must fit
+    // sun_path (107 bytes). Joel's box 2026-12-30: a 119-byte
+    // socket path half-created a prefix, then darlingserver died.
+    let fx = fixture("longprefix");
+    let prefix = fx
+        .root
+        .join("a".repeat(80))
+        .join("containers")
+        .join("echo-abc");
+    assert!(engine_darling::prefix_socket_too_long(&prefix).is_some());
+    assert!(engine_darling::prefix_socket_too_long(Path::new("/tmp/x")).is_none());
+    // Default container shortens instead of busting the limit,
+    // and stays put when the standard layout fits.
+    let long_home = Path::new("/tmp/engine-darling-cli-nodarling-985528-4/home");
+    let fitted =
+        engine_darling::default_container_dir_fitting(long_home, "echo", "a256148a11550f80");
+    assert!(engine_darling::prefix_socket_too_long(&fitted).is_none());
+    assert!(fitted.starts_with(long_home.join(".u").join("d")));
+    let normal = engine_darling::default_container_dir_fitting(
+        Path::new("/home/infektedpc"),
+        "echo",
+        "a256148a11550f80",
+    );
+    assert_eq!(
+        normal,
+        engine_darling::default_container_dir(
+            Path::new("/home/infektedpc"),
+            "echo",
+            "a256148a11550f80"
+        )
+    );
+    let out = fx.run(
+        &[
+            "plan",
+            "--execute",
+            "--accept-guardian-ask",
+            "--prefix",
+            prefix.to_str().unwrap(),
+            fx.binary.to_str().unwrap(),
+        ],
+        true,
+    );
+    assert!(!out.status.success(), "stdout: {}", stdout(&out));
+    let err = stderr(&out);
+    assert!(err.contains("darlingserver socket path"), "{err}");
+    assert!(err.contains("107-byte limit"), "{err}");
+    assert!(err.contains("shorter --prefix"), "{err}");
+    assert!(err.contains("nothing run"), "{err}");
+    assert!(!fx.marker.exists(), "must not spawn");
+    assert!(
+        !prefix.parent().unwrap().exists(),
+        "refusal must create no parent"
+    );
     std::fs::remove_dir_all(&fx.root).ok();
 }
 

@@ -744,6 +744,16 @@ fn find_in_dirs(name: &str, dirs: &[PathBuf]) -> Option<PathBuf> {
 /// reliably). The rest are the usual system/local bin dirs, plus
 /// `$HOME/.local/bin` for per-user installs.
 pub fn known_darling_dirs() -> Vec<PathBuf> {
+    // Explicit override replaces the fallback list entirely
+    // (empty = no fallback, PATH only). Hermetic seam for tests
+    // on a box where Darling really is installed under /opt —
+    // without it, a "no darling" test spawns the real thing
+    // (Joel's box, 2026-12-30) — and a user escape hatch.
+    if let Some(dirs) = std::env::var_os("UNIVERSAL_DARLING_DIRS") {
+        return std::env::split_paths(&dirs)
+            .filter(|p| !p.as_os_str().is_empty())
+            .collect();
+    }
     let mut dirs: Vec<PathBuf> = [
         "/opt/darling/bin",
         "/usr/local/bin",
@@ -910,11 +920,60 @@ pub fn default_container_dir(home: &Path, app: &str, hash_hex: &str) -> PathBuf 
         .join(container_name(app, hash_hex))
 }
 
+/// Default container, shortened when the standard layout would
+/// bust the darlingserver socket limit (long HOME / long app
+/// name): `$HOME/.u/d/<app>-<hash>`, then `$HOME/.u/d/<hash>`.
+/// Homes where the standard path fits keep it exactly, so
+/// existing containers do not move. If even the shortest form
+/// is too long it is returned anyway and `--execute` refuses
+/// with the socket-path message.
+pub fn default_container_dir_fitting(home: &Path, app: &str, hash_hex: &str) -> PathBuf {
+    let standard = default_container_dir(home, app, hash_hex);
+    if prefix_socket_too_long(&standard).is_none() {
+        return standard;
+    }
+    let short = home
+        .join(".u")
+        .join("d")
+        .join(container_name(app, hash_hex));
+    if prefix_socket_too_long(&short).is_none() {
+        return short;
+    }
+    home.join(".u").join("d").join(hash_hex)
+}
+
 /// Back-compat name for the old shared default. Prefer
 /// [`default_container_dir`]; a shared prefix mixes every foreign
 /// binary's world together.
 pub fn default_prefix(home: &Path) -> PathBuf {
     home.join(".darling")
+}
+
+/// Darling's server socket inside the prefix. Unix `sun_path` is
+/// 108 bytes including the NUL, so the socket path must fit in
+/// 107 bytes or darlingserver exits during prefix setup (Joel's
+/// box, 2026-12-30: 119-byte test prefix). Detect before spawning
+/// — and before creating anything — instead of letting Darling
+/// half-create a prefix and die.
+pub const DARLING_SOCKET_NAME: &str = ".darlingserver.sock";
+pub const MAX_SOCKET_PATH_BYTES: usize = 107;
+
+pub fn darling_socket_path(prefix: &Path) -> PathBuf {
+    prefix.join(DARLING_SOCKET_NAME)
+}
+
+/// `Some((socket_path, byte_len))` when the prefix is too long
+/// for the darlingserver socket, else `None`.
+pub fn prefix_socket_too_long(prefix: &Path) -> Option<(PathBuf, usize)> {
+    let socket = darling_socket_path(prefix);
+    #[cfg(unix)]
+    let len = {
+        use std::os::unix::ffi::OsStrExt;
+        socket.as_os_str().as_bytes().len()
+    };
+    #[cfg(not(unix))]
+    let len = socket.display().to_string().len();
+    (len > MAX_SOCKET_PATH_BYTES).then_some((socket, len))
 }
 
 /// Ensure the parent directory of the container (`DPREFIX`) exists,
@@ -1092,6 +1151,12 @@ impl LaunchPlan {
                 "darling not found on PATH: plan is not runnable until Darling is installed"
                     .to_string(),
             );
+        }
+        if let Some((socket, len)) = prefix_socket_too_long(&prefix) {
+            warnings.push(format!(
+                "darlingserver socket path is {len} bytes, over the {MAX_SOCKET_PATH_BYTES}-byte limit: {}; --execute will refuse, use a shorter --prefix",
+                socket.display()
+            ));
         }
         warnings.push(
             "guest path mapping via /Volumes/SystemRoot is per Darling docs, unverified on this host"
