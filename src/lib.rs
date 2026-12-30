@@ -95,6 +95,20 @@ pub const GUARDIAN_DEFAULTS: &[(&str, &str)] = &[
     ("spawn-process", "deny"),
 ];
 
+/// Guardian capabilities whose §5 default verdict is `ask` for
+/// `darling`. An unresolved `ask` must never be silently approved
+/// by `--execute`: the CLI requires `--accept-guardian-ask` (the
+/// user's explicit allow-once answer), mirroring engine-dos.
+/// This does not decide the defaults — Erin confirmation is
+/// still open — it only refuses to pre-answer them.
+pub fn guardian_ask_capabilities() -> Vec<&'static str> {
+    GUARDIAN_DEFAULTS
+        .iter()
+        .filter(|(_, verdict)| *verdict == "ask")
+        .map(|(cap, _)| *cap)
+        .collect()
+}
+
 pub fn guardian_json() -> String {
     let inner: Vec<String> = GUARDIAN_DEFAULTS
         .iter()

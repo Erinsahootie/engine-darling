@@ -170,10 +170,7 @@ fn probe_path_wins_over_fallback_and_nonexec_ignored() {
     let shell = fallback_dir.join("darling-shell");
     std::fs::write(&shell, "not a program\n").unwrap();
     std::fs::set_permissions(&shell, std::fs::Permissions::from_mode(0o644)).unwrap();
-    let p = probe_darling_in(
-        Some(&path_dir.clone().into_os_string()),
-        &[fallback_dir],
-    );
+    let p = probe_darling_in(Some(&path_dir.clone().into_os_string()), &[fallback_dir]);
     assert_eq!(p.darling, Some(on_path));
     assert_eq!(p.darling_shell_binary, None);
     assert!(p.shell_available()); // via launcher subcommand

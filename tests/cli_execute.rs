@@ -100,7 +100,15 @@ fn stderr(out: &Output) -> String {
 fn execute_creates_parent_then_darling_creates_prefix() {
     let fx = fixture("execute");
     assert!(!fx.home.join(".universal").exists());
-    let out = fx.run(&["plan", "--execute", fx.binary.to_str().unwrap()], true);
+    let out = fx.run(
+        &[
+            "plan",
+            "--execute",
+            "--accept-guardian-ask",
+            fx.binary.to_str().unwrap(),
+        ],
+        true,
+    );
     assert!(
         out.status.success(),
         "stderr: {} stdout: {}",
@@ -170,6 +178,7 @@ fn execute_with_blocked_parent_fails_without_spawning() {
         &[
             "plan",
             "--execute",
+            "--accept-guardian-ask",
             "--prefix",
             prefix.to_str().unwrap(),
             fx.binary.to_str().unwrap(),
@@ -195,7 +204,15 @@ fn execute_with_blocked_parent_fails_without_spawning() {
 #[test]
 fn execute_without_darling_creates_nothing() {
     let fx = fixture("nodarling");
-    let out = fx.run(&["plan", "--execute", fx.binary.to_str().unwrap()], false);
+    let out = fx.run(
+        &[
+            "plan",
+            "--execute",
+            "--accept-guardian-ask",
+            fx.binary.to_str().unwrap(),
+        ],
+        false,
+    );
     assert!(!out.status.success(), "stdout: {}", stdout(&out));
     assert!(
         stderr(&out).contains("darling not found"),
@@ -208,4 +225,63 @@ fn execute_without_darling_creates_nothing() {
     );
     assert!(!Path::new(&fx.marker).exists());
     std::fs::remove_dir_all(&fx.root).ok();
+}
+
+#[test]
+fn execute_without_accept_guardian_ask_refuses_and_creates_nothing() {
+    // Guardian gate (mirrors engine-dos): --execute alone must not
+    // silently approve the \u{00a7}5 `ask` capabilities, even with
+    // Darling present. Nothing spawned, no parent created.
+    let fx = fixture("guardianask");
+    let out = fx.run(&["plan", "--execute", fx.binary.to_str().unwrap()], true);
+    assert!(!out.status.success(), "stdout: {}", stdout(&out));
+    let err = stderr(&out);
+    assert!(
+        err.contains("guardian ask capabilities unresolved"),
+        "{err}"
+    );
+    for cap in [
+        "fs-read-home",
+        "fs-write-home",
+        "network",
+        "clipboard",
+        "devices",
+    ] {
+        assert!(err.contains(cap), "missing {cap}: {err}");
+    }
+    assert!(err.contains("--accept-guardian-ask"), "{err}");
+    assert!(!fx.marker.exists(), "refusal must not spawn darling");
+    assert!(
+        !fx.home.join(".universal").exists(),
+        "refusal must create no container parent"
+    );
+
+    // The accept flag without --execute is a usage error, not a
+    // remembered approval.
+    let out = fx.run(
+        &["plan", "--accept-guardian-ask", fx.binary.to_str().unwrap()],
+        true,
+    );
+    assert!(!out.status.success());
+    assert!(
+        stderr(&out).contains("--accept-guardian-ask is only valid with plan --execute"),
+        "{}",
+        stderr(&out)
+    );
+    assert!(!fx.marker.exists());
+    std::fs::remove_dir_all(&fx.root).ok();
+}
+
+#[test]
+fn guardian_ask_set_is_exactly_the_spec_ask_capabilities() {
+    assert_eq!(
+        engine_darling::guardian_ask_capabilities(),
+        vec![
+            "fs-read-home",
+            "fs-write-home",
+            "network",
+            "clipboard",
+            "devices"
+        ]
+    );
 }

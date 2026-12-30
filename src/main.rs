@@ -2,10 +2,16 @@
 //!
 //!   engine-darling probe
 //!   engine-darling inspect <mach-o-file>
-//!   engine-darling plan [--prefix <abs-path>] [--dry-run|--execute] <mach-o-file> [-- args...]
+//!   engine-darling plan [--prefix <abs-path>]
+//!       [--dry-run|--execute --accept-guardian-ask] <mach-o-file> [-- args...]
 //!
 //! `plan` is a dry run by default: it prints the JSON launch plan,
-//! runs nothing, and creates nothing. `--execute` first creates the
+//! runs nothing, and creates nothing. `--execute` refuses without
+//! `--accept-guardian-ask`: the §5 defaults mark
+//! fs-read-home/fs-write-home/network/clipboard/devices `ask`
+//! (ask = prompt the user), and `--execute` alone must not
+//! silently approve them — same gate as engine-dos. With it,
+//! `--execute` first creates the
 //! container's parent directory (Darling creates the prefix itself
 //! but cannot do so when e.g. `~/.universal/containers/darling/`
 //! is missing — on-box proof, 2026-12-28), then spawns the planned
@@ -13,8 +19,8 @@
 //! creating nothing, if Darling is absent).
 
 use engine_darling::{
-    default_container_dir, descriptor_prefix, parse_prefix, probe_darling, Descriptor, Fnv1a64,
-    LaunchPlan, MachO,
+    default_container_dir, descriptor_prefix, guardian_ask_capabilities, parse_prefix,
+    probe_darling, Descriptor, Fnv1a64, LaunchPlan, MachO,
 };
 use std::io::Read;
 use std::path::PathBuf;
@@ -37,8 +43,10 @@ fn read_macho(path: &PathBuf) -> Result<MachO, String> {
 fn usage() -> ExitCode {
     eprintln!(
         "usage:\n  engine-darling probe\n  engine-darling inspect <mach-o-file>\n  \
-         engine-darling plan [--prefix <abs-path>] [--dry-run|--execute] <mach-o-file> [-- args...]\n\
-         plan is a dry run by default; --execute is the explicit opt-in.\
+         engine-darling plan [--prefix <abs-path>] [--dry-run|--execute --accept-guardian-ask] <mach-o-file> [-- args...]\n\
+         plan is a dry run by default; --execute is the explicit opt-in and\n\
+         requires --accept-guardian-ask (allow-once for the guardian ask\n\
+         capabilities: fs-read-home, fs-write-home, network, clipboard, devices).\
          Default container: $HOME/.universal/containers/darling/<app>-<hash>."
     );
     ExitCode::from(2)
@@ -105,6 +113,7 @@ fn main() -> ExitCode {
 fn plan(args: &[String]) -> ExitCode {
     let mut prefix: Option<PathBuf> = None;
     let mut execute = false;
+    let mut accept_guardian_ask = false;
     let mut binary: Option<PathBuf> = None;
     let mut guest_args: Vec<String> = Vec::new();
     let mut i = 0;
@@ -118,6 +127,7 @@ fn plan(args: &[String]) -> ExitCode {
                 }
             }
             "--execute" => execute = true,
+            "--accept-guardian-ask" => accept_guardian_ask = true,
             // Dry-run is already the default; accept it explicitly,
             // but never let it silently cancel an --execute.
             "--dry-run" if !execute => {}
@@ -130,6 +140,10 @@ fn plan(args: &[String]) -> ExitCode {
             _ => return usage(),
         }
         i += 1;
+    }
+    if accept_guardian_ask && !execute {
+        eprintln!("plan: --accept-guardian-ask is only valid with plan --execute");
+        return usage();
     }
     let binary = match binary {
         Some(b) => b,
@@ -189,6 +203,21 @@ fn plan(args: &[String]) -> ExitCode {
     if !execute {
         return ExitCode::SUCCESS;
     }
+    // Guardian gate before any side effect (mirrors engine-dos):
+    // unresolved `ask` capabilities are never silently approved.
+    let ask = guardian_ask_capabilities();
+    if !ask.is_empty() && !accept_guardian_ask {
+        eprintln!(
+            "plan: guardian ask capabilities unresolved: {} (spec \u{00a7}5: ask = \
+             prompt the user; display/audio are allowed, \
+             fs-read-system/spawn-process denied). Refusing to silently \
+             approve: re-run with --execute --accept-guardian-ask to allow \
+             once for this launch (not remembered); nothing run",
+            ask.join(", ")
+        );
+        return ExitCode::FAILURE;
+    }
+    eprintln!("plan: guardian ask accepted once: {}", ask.join(", "));
     if !plan.runnable() {
         eprintln!("plan: --execute requested but darling not found on PATH; nothing run");
         return ExitCode::FAILURE;

@@ -53,7 +53,17 @@ Std-only Rust, no dependencies. GPL-3.0-or-later (see `LICENSE`).
   `DPREFIX` set by the plan — host secrets/identity vars don't leak.
 - **Dry-run by default**: `plan` prints JSON, runs nothing, and
   creates nothing; `--dry-run` is the explicit form, `--execute`
-  the opt-in to spawn. On `--execute` the engine first creates the
+  the opt-in to spawn. `--execute` requires
+  `--accept-guardian-ask` (mirroring engine-dos): the §5 defaults
+  mark fs-read-home/fs-write-home/network/clipboard/devices `ask`
+  (ask = prompt the user), and `--execute` alone must not silently
+  approve them. Without the flag the refusal names the ask
+  capabilities and happens before any parent creation or spawn;
+  with it, acceptance is allow-once, not remembered.
+  `--accept-guardian-ask` without `--execute` is a usage error.
+  This does not decide the Guardian defaults (Erin confirmation
+  still open). On `--execute --accept-guardian-ask` the engine
+  first creates the
   container's **parent** directory
   (`$HOME/.universal/containers/darling/`) — Darling creates and
   initialises the prefix itself, but only if that parent already
@@ -72,7 +82,7 @@ cargo build
 ./target/debug/engine-darling plan --prefix /home/you/.universal/containers/darling/work-0123456789abcdef \
     /path/to/mach-o-binary -- arg1
 # only when Darling is installed and you mean it:
-./target/debug/engine-darling plan --execute /path/to/mach-o-binary
+./target/debug/engine-darling plan --execute --accept-guardian-ask /path/to/mach-o-binary
 ```
 
 Example plan (Darling absent):
@@ -95,9 +105,11 @@ naming, env allowlist, container-parent creation
 (`tests/container_parent.rs`: parent chain created, prefix not,
 existing prefix untouched, blocked/relative/root prefixes refused)
 and CLI execute behaviour against a fake `darling` script
-(`tests/cli_execute.rs`: `--execute` creates the parent then
-Darling creates the prefix, dry-run creates/spawns nothing,
-blocked parent and missing Darling spawn nothing):
+(`tests/cli_execute.rs`: `--execute --accept-guardian-ask` creates
+the parent then Darling creates the prefix, `--execute` without
+the guardian-ask acceptance refuses creating/spawning nothing,
+dry-run creates/spawns nothing, blocked parent and missing
+Darling spawn nothing):
 
 ```sh
 cargo test
