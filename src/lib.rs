@@ -23,6 +23,11 @@ use std::ffi::OsStr;
 use std::fmt;
 use std::path::{Path, PathBuf};
 
+pub mod bundle;
+pub mod diag;
+pub mod gui_detect;
+pub mod host_libs;
+
 // Mach-O magics, as read little-endian from the first 4 bytes.
 pub const MH_MAGIC_64_LE: u32 = 0xfeed_facf; // bytes CF FA ED FE (native LE thin64)
 pub const MH_CIGAM_64_LE: u32 = 0xcffa_edfe; // bytes FE ED FA CF (BE thin64)
@@ -604,6 +609,82 @@ fn parse_fat(
         slices.push(slice);
     }
     Ok((if is64 { Kind::Fat64 } else { Kind::Fat }, slices))
+}
+
+/// One linked library from a Mach-O load command (LC_LOAD_DYLIB & kin).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LinkedLibrary {
+    pub path: String,
+    pub weak: bool,
+    pub command: u32,
+}
+
+/// Extract linked-library paths from the selected slice's load
+/// commands. Bounded/adversarial-safe: caps commands, sizes, strings;
+/// malformed trailing commands stop parsing, never panic/OOB.
+pub fn linked_libraries(bytes: &[u8]) -> Vec<LinkedLibrary> {
+    let Ok(macho) = parse(bytes) else {
+        return Vec::new();
+    };
+    let slice = macho.selected_slice();
+    let base = slice.offset as usize;
+    let Some(hdr) = bytes.get(base..) else {
+        return Vec::new();
+    };
+    if hdr.len() < 28 {
+        return Vec::new();
+    }
+    // Endianness from magic bytes: FE ED FA CF/CE = big-endian header.
+    let be = hdr[0] == 0xfe && hdr[1] == 0xed;
+    let rd = |o: usize| -> Option<u32> {
+        hdr.get(o..o + 4).map(|b| {
+            if be {
+                u32::from_be_bytes([b[0], b[1], b[2], b[3]])
+            } else {
+                u32::from_le_bytes([b[0], b[1], b[2], b[3]])
+            }
+        })
+    };
+    let is64 = slice.bits() == 64;
+    let (Some(ncmds), Some(sizeofcmds)) = (rd(16), rd(20)) else {
+        return Vec::new();
+    };
+    let mut off = if is64 { 32usize } else { 28usize };
+    let end = off.saturating_add(sizeofcmds as usize).min(hdr.len());
+    let mut out = Vec::new();
+    for _ in 0..ncmds.min(4096) {
+        if off + 8 > end {
+            break;
+        }
+        let (Some(cmd), Some(cmdsize)) = (rd(off), rd(off + 4)) else {
+            break;
+        };
+        if cmdsize < 8 || off + (cmdsize as usize) > end {
+            break;
+        }
+        let weak = cmd == 0x8000_0018;
+        if matches!(cmd, 0xc | 0xd | 0x8000_0018 | 0x1f | 0x20 | 0x23) && cmdsize >= 24 {
+            if let Some(name_off) = rd(off + 8) {
+                let start = off + (name_off as usize);
+                let limit = (off + cmdsize as usize).min(start + 4096);
+                if start < limit {
+                    if let Some(raw) = hdr.get(start..limit) {
+                        let nul = raw.iter().position(|&b| b == 0).unwrap_or(raw.len());
+                        let path = String::from_utf8_lossy(&raw[..nul]).into_owned();
+                        if !path.is_empty() {
+                            out.push(LinkedLibrary {
+                                path,
+                                weak,
+                                command: cmd,
+                            });
+                        }
+                    }
+                }
+            }
+        }
+        off += cmdsize as usize;
+    }
+    out
 }
 
 /// Result of looking for Darling on PATH and in known install

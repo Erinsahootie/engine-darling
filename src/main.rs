@@ -18,11 +18,15 @@
 //! argv with the allowlisted environment (failing gracefully, and
 //! creating nothing, if Darling is absent).
 
+use engine_darling::bundle::{plan_path, BundleKind, PlanStatus};
+use engine_darling::diag::{diags_to_json, parse_stderr};
+use engine_darling::gui_detect::{assess_owned, DisplayEnv};
+use engine_darling::host_libs::{default_host_lib_dirs, inspect as inspect_host_libs};
 use engine_darling::{
-    default_container_dir, descriptor_prefix, guardian_ask_capabilities, parse_prefix,
-    probe_darling, Descriptor, Fnv1a64, LaunchPlan, MachO,
+    default_container_dir, descriptor_prefix, guardian_ask_capabilities, linked_libraries,
+    parse_prefix, probe_darling, Descriptor, Fnv1a64, LaunchPlan, MachO,
 };
-use std::io::Read;
+use std::io::{BufRead, BufReader, Read};
 use std::path::PathBuf;
 use std::process::ExitCode;
 
@@ -42,7 +46,7 @@ fn read_macho(path: &PathBuf) -> Result<MachO, String> {
 
 fn usage() -> ExitCode {
     eprintln!(
-        "usage:\n  engine-darling probe\n  engine-darling inspect <mach-o-file>\n  \
+        "usage:\n  engine-darling probe\n  engine-darling inspect <mach-o-file>\n  engine-darling gui-check <mach-o|.app|.pkg|.dmg>\n  engine-darling host-check [--bundled <dir>]\n  engine-darling diag < stderr.txt\n  \
          engine-darling plan [--prefix <abs-path>] [--dry-run|--execute --accept-guardian-ask] <mach-o-file> [-- args...]\n\
          plan is a dry run by default; --execute is the explicit opt-in and\n\
          requires --accept-guardian-ask (allow-once for the guardian ask\n\
@@ -106,8 +110,91 @@ fn main() -> ExitCode {
             None => usage(),
         },
         Some("plan") => plan(&argv[1..]),
+        Some("gui-check") => match argv.get(1) {
+            Some(path) => gui_check(&PathBuf::from(path)),
+            None => usage(),
+        },
+        Some("host-check") => host_check(&argv[1..]),
+        Some("diag") => diag_cmd(),
         _ => usage(),
     }
+}
+
+fn gui_check(path: &std::path::Path) -> ExitCode {
+    let bp = plan_path(path);
+    let exe = bp.executable.clone().unwrap_or_else(|| path.to_path_buf());
+    let mut libs: Vec<String> = Vec::new();
+    if bp.kind == BundleKind::App || bp.kind == BundleKind::MachO {
+        if let Ok(bytes) = std::fs::read(&exe) {
+            // Load commands live in first MiB for real binaries; cap read.
+            libs = linked_libraries(&bytes[..bytes.len().min(4 * 1024 * 1024)])
+                .into_iter()
+                .map(|l| l.path)
+                .collect();
+        }
+    }
+    let gui = assess_owned(&libs, &DisplayEnv::from_env());
+    let bundled = std::env::var_os("UNIVERSAL_DARLING_BUNDLED_LIBS").map(PathBuf::from);
+    let host = inspect_host_libs(
+        &default_host_lib_dirs(),
+        bundled.as_deref(),
+        &[],
+        std::env::var("LD_LIBRARY_PATH").ok().as_deref(),
+    );
+    let libs_json: Vec<String> = libs.iter().map(|l| engine_darling::json_str(l)).collect();
+    println!(
+        "{{\"bundle\":{},\"linked_libraries\":[{}],\"gui\":{},\"host_libs\":{},\"probe\":{}}}",
+        bp.to_json(),
+        libs_json.join(","),
+        gui.to_json(),
+        host.to_json(),
+        probe_darling(None).to_json()
+    );
+    if bp.status == PlanStatus::Ready || bp.kind == BundleKind::MachO {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
+    }
+}
+
+fn host_check(args: &[String]) -> ExitCode {
+    let mut bundled: Option<PathBuf> =
+        std::env::var_os("UNIVERSAL_DARLING_BUNDLED_LIBS").map(PathBuf::from);
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--bundled" => {
+                i += 1;
+                match args.get(i) {
+                    Some(d) => bundled = Some(PathBuf::from(d)),
+                    None => return usage(),
+                }
+            }
+            _ => return usage(),
+        }
+        i += 1;
+    }
+    let host = inspect_host_libs(
+        &default_host_lib_dirs(),
+        bundled.as_deref(),
+        &[],
+        std::env::var("LD_LIBRARY_PATH").ok().as_deref(),
+    );
+    println!("{}", host.to_json());
+    if host.has_high_risk() {
+        ExitCode::FAILURE
+    } else {
+        ExitCode::SUCCESS
+    }
+}
+
+fn diag_cmd() -> ExitCode {
+    let mut text = String::new();
+    let _ = std::io::stdin()
+        .take(4 * 1024 * 1024)
+        .read_to_string(&mut text);
+    println!("{}", diags_to_json(&parse_stderr(&text)));
+    ExitCode::SUCCESS
 }
 
 fn plan(args: &[String]) -> ExitCode {
@@ -148,6 +235,23 @@ fn plan(args: &[String]) -> ExitCode {
     let binary = match binary {
         Some(b) => b,
         None => return usage(),
+    };
+    // .app resolves to Contents/MacOS executable; .pkg/.mpkg/.dmg
+    // are honest refusals with bundle JSON, never silent launches.
+    let bp = plan_path(&binary);
+    let binary = match bp.kind {
+        BundleKind::App => match bp.executable.clone() {
+            Some(exe) => exe,
+            None => {
+                eprintln!("plan: {}", bp.to_json());
+                return ExitCode::FAILURE;
+            }
+        },
+        BundleKind::Pkg | BundleKind::Mpkg | BundleKind::Dmg => {
+            eprintln!("plan: {}", bp.to_json());
+            return ExitCode::FAILURE;
+        }
+        _ => binary,
     };
     // Guest mapping needs an absolute host path.
     let binary = match std::fs::canonicalize(&binary) {
@@ -230,15 +334,51 @@ fn plan(args: &[String]) -> ExitCode {
         eprintln!("plan: {e}; nothing run");
         return ExitCode::FAILURE;
     }
-    let status = std::process::Command::new(&plan.argv[0])
+    let mut child = match std::process::Command::new(&plan.argv[0])
         .args(&plan.argv[1..])
         .env_clear()
         .envs(plan.env.iter().cloned())
-        .status();
-    match status {
-        Ok(s) => ExitCode::from(s.code().unwrap_or(1) as u8),
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+    {
+        Ok(c) => c,
         Err(e) => {
             eprintln!("plan: spawn {}: {e}", plan.argv[0]);
+            return ExitCode::FAILURE;
+        }
+    };
+    // Tee stderr live (GUI apps are long-lived) while keeping a
+    // capped tail for missing-symbol diagnosis on failure.
+    let stderr_thread = child.stderr.take().map(|err| {
+        std::thread::spawn(move || {
+            let mut kept = String::new();
+            for line in BufReader::new(err).lines() {
+                let Ok(line) = line else { break };
+                eprintln!("{line}");
+                if kept.len() < 512 * 1024 {
+                    kept.push_str(&line);
+                    kept.push('\n');
+                }
+            }
+            kept
+        })
+    });
+    let status = child.wait();
+    let kept = stderr_thread
+        .and_then(|t| t.join().ok())
+        .unwrap_or_default();
+    match status {
+        Ok(s) => {
+            if !s.success() {
+                let diags = parse_stderr(&kept);
+                if !diags.is_empty() {
+                    eprintln!("plan: darling-diag {}", diags_to_json(&diags));
+                }
+            }
+            ExitCode::from(s.code().unwrap_or(1) as u8)
+        }
+        Err(e) => {
+            eprintln!("plan: wait {}: {e}", plan.argv[0]);
             ExitCode::FAILURE
         }
     }

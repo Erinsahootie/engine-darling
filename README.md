@@ -122,9 +122,9 @@ cargo test
   applications will not run at the moment. Expect missing frameworks,
   dyld/launchd gaps, and version skew against current macOS.
 - **GUI**: AppKit/Cocoa coverage is partial at best. A `.app` bundle
-  launching to a window is a stretch goal, not a v1 promise; this
-  engine currently plans a single executable, not bundle semantics
-  (`Info.plist`, resources, `open -a`).
+  launching to a window is a stretch goal, not a v1 promise; `.app` bundle resolution
+  (`Info.plist` executable) is implemented; resources/`open -a`
+  semantics are not.
 - **Codesign / notarization**: we do not verify code signatures,
   entitlements, hardened-runtime flags, or notarization tickets, and
   Darling's enforcement differs from macOS Gatekeeper. A signed,
@@ -157,6 +157,23 @@ cargo test
   Darling is still not installed in the dev sandbox, so sandbox
   tests use a fake `darling` script; GUI/`.app` behaviour remains
   unproven.
-- **Not yet**: `.app`/`.pkg`/`.dmg` handling, `darling exec` direct
-  mode, prefix lifecycle (`darling shutdown`/`status`), stdio/exit-code
-  fidelity checks, and any GUI/display plumbing beyond env passthrough.
+- **GUI compat (2026-12-30)**: `gui-check <mach-o|.app|.pkg|.dmg>`
+  resolves `.app` bundles (Info.plist `CFBundleExecutable`, traversal/
+  symlink-escape refused), extracts linked frameworks from Mach-O load
+  commands, classifies CLI/AppKit/SwiftUI/Metal/WebKit/Catalyst with
+  display blockers, and reports host-library mismatch risk
+  (FFmpeg/libjpeg sonames vs bundled-libs dir,
+  `UNIVERSAL_DARLING_BUNDLED_LIBS`). `host-check [--bundled <dir>]`
+  is that host scan alone; `scripts/check-darling-host.sh` is the
+  read-only shell version. `plan` accepts `.app` directly and refuses
+  `.pkg`/`.mpkg`/`.dmg` honestly (`.mpkg` unsupported upstream,
+  `.pkg` limited, `.dmg` extract-then-replan). On `--execute` failure,
+  stderr is tee'd live and parsed into `darling-diag` JSON
+  (missing library/symbol/framework, AppKit/Swift-overlay/Metal/
+  WebKit, redacted) for upstream reports; `diag` runs that parser on
+  stdin. See `docs/darling-gui-compat.md`. No separate repo: this all
+  fits engine-darling. GUI proof on Joel's box still owed — sandbox
+  has no Darling.
+- **Not yet**: `.pkg` install execution, `.dmg` mounting, `darling exec`
+  direct mode, prefix lifecycle (`darling shutdown`/`status`), and
+  bundled-libs packaging itself (plan/detection only).
