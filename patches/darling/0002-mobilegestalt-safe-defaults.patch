@@ -1,0 +1,45 @@
+Subject: [universal] libMobileGestalt safe-default accessors, no fake identity
+Status: experimental-verify-signatures
+Framework: libMobileGestalt (private)
+Symbols: MGCopyAnswer MGGetBoolAnswer MGGetSInt32Answer
+Source: darlinghq/darling#4498
+Verify: signatures vs in-tree headers; wire into libMobileGestalt sources
+
+diff --git a/src/private-frameworks/libMobileGestalt/universal-stubs.c b/src/private-frameworks/libMobileGestalt/universal-stubs.c
+new file mode 100644
+index 0000000..8019763
+--- /dev/null
++++ b/src/private-frameworks/libMobileGestalt/universal-stubs.c
+@@ -0,0 +1,32 @@
++/*
++ * Universal local patch: libMobileGestalt safe-default accessors.
++ *
++ * Apps probing hardware identity via MobileGestalt fail at load
++ * when these accessors are missing (darlinghq/darling issue
++ * #4498). Returning "unknown" (NULL / false / caller default) lets
++ * such apps take their fallback path instead of dying in dyld.
++ * This deliberately reports NO fake hardware identity.
++ *
++ * STATUS: experimental. VERIFY signatures against the headers in
++ * this tree before wiring; a wrong signature is worse than a
++ * missing symbol. WIRING: add to libMobileGestalt's sources.
++ */
++#include <CoreFoundation/CoreFoundation.h>
++
++CFTypeRef MGCopyAnswer(CFStringRef question)
++{
++	(void)question;
++	return NULL;
++}
++
++Boolean MGGetBoolAnswer(CFStringRef question)
++{
++	(void)question;
++	return false;
++}
++
++SInt32 MGGetSInt32Answer(CFStringRef question, SInt32 defaultAnswer)
++{
++	(void)question;
++	return defaultAnswer;
++}

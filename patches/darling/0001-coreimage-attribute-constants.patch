@@ -1,0 +1,40 @@
+Subject: [universal] CoreImage attribute-key constants (stub-gen skips constants)
+Status: experimental-verify-values
+Framework: CoreImage
+Symbols: kCIAttributeIdentity and related attribute keys
+Source: darlinghq/darling#4443; Darling stub docs
+Verify: values vs macOS SDK headers; wire into CoreImage CMakeLists sources
+
+diff --git a/src/frameworks/CoreImage/universal-constants.c b/src/frameworks/CoreImage/universal-constants.c
+new file mode 100644
+index 0000000..345e373
+--- /dev/null
++++ b/src/frameworks/CoreImage/universal-constants.c
+@@ -0,0 +1,27 @@
++/*
++ * Universal local patch: CoreImage attribute-key constants.
++ *
++ * Darling's stub generator does not emit constants (Darling docs,
++ * "Generating stubs"), so apps referencing these keys fail at load
++ * with dyld "Symbol not found" even when the framework exists.
++ * kCIAttributeIdentity is a reported instance (darlinghq/darling
++ * issue #4443).
++ *
++ * STATUS: experimental. Values follow the public convention that
++ * each key's string is its name without the leading "k"; VERIFY
++ * against the macOS SDK headers / a real app before trusting.
++ * WIRING: add this file to CoreImage's sources in its CMakeLists.
++ */
++#include <CoreFoundation/CoreFoundation.h>
++
++const CFStringRef kCIAttributeIdentity = CFSTR("CIAttributeIdentity");
++const CFStringRef kCIAttributeType = CFSTR("CIAttributeType");
++const CFStringRef kCIAttributeClass = CFSTR("CIAttributeClass");
++const CFStringRef kCIAttributeDisplayName = CFSTR("CIAttributeDisplayName");
++const CFStringRef kCIAttributeDescription = CFSTR("CIAttributeDescription");
++const CFStringRef kCIAttributeMin = CFSTR("CIAttributeMin");
++const CFStringRef kCIAttributeMax = CFSTR("CIAttributeMax");
++const CFStringRef kCIAttributeSliderMin = CFSTR("CIAttributeSliderMin");
++const CFStringRef kCIAttributeSliderMax = CFSTR("CIAttributeSliderMax");
++const CFStringRef kCIAttributeDefault = CFSTR("CIAttributeDefault");
++const CFStringRef kCIAttributeName = CFSTR("CIAttributeName");

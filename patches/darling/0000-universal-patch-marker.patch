@@ -1,0 +1,18 @@
+Subject: [universal] mark tree as carrying Universal local patchset
+Status: ready
+Framework: none
+Source: Joel 2026-12-30, patches without upstream yet
+
+diff --git a/universal-patches/README.md b/universal-patches/README.md
+new file mode 100644
+index 0000000..eddc9d7
+--- /dev/null
++++ b/universal-patches/README.md
+@@ -0,0 +1,7 @@
++# Universal local patches applied
++
++This Darling checkout carries Universal's local patchset
++(engine-darling `patches/darling/`, applied by
++`scripts/apply-darling-patches.sh`). Not upstream Darling.
++See `.universal-darling-patches` at the tree root for the exact
++patch list and hashes applied.
