@@ -62,6 +62,8 @@ pub enum Evidence {
     Untested,
     /// A known structural blocker (driver/TCC/Apple services/…).
     KnownBlocker,
+    /// Run by us on Joel's box; see evidence_note.
+    TestedHere,
 }
 
 impl Evidence {
@@ -70,6 +72,7 @@ impl Evidence {
             Evidence::ReportedDec2026 => "reported-dec-2026",
             Evidence::Untested => "untested",
             Evidence::KnownBlocker => "known-blocker",
+            Evidence::TestedHere => "tested-here",
         }
     }
 }
@@ -278,7 +281,7 @@ impl Candidate {
 }
 
 use Complexity::{High, Low, Medium, VeryHigh};
-use Evidence::{KnownBlocker, ReportedDec2026, Untested};
+use Evidence::{KnownBlocker, ReportedDec2026, TestedHere, Untested};
 use RiskTag as R;
 use Status::{Blocked, ReportedUpstream, TryFirst, Unknown};
 
@@ -301,11 +304,12 @@ pub const CANDIDATES: &[Candidate] = &[
     },
     Candidate {
         id: "keepassxc", name: "KeePassXC", category: "password manager", license: "GPL-2.0-or-later",
-        oss: true, status: TryFirst, evidence: Untested, evidence_note: UNTESTED_NOTE,
+        oss: true, status: Blocked, evidence: TestedHere,
+        evidence_note: "tested here 2026-12-30 on Joel's Debian box: KeePassXC 2.8.0 x86_64 .app, Darling nightly 20261228; dock icon flashed then segfault exit 139, direct darling shell and Universal plan --execute identical, no dyld error",
         project_url: "https://keepassxc.org/",
-        risk_tags: &[R::Qt, R::SeparateArchDownloads],
+        risk_tags: &[R::Qt, R::AppKit, R::Carbon, R::Metal, R::SeparateArchDownloads],
         complexity: Low, needs_account: false, needs_network: false,
-        rationale: "small Qt app, offline, no account: cheapest informative try",
+        rationale: "small Qt app; first real GUI proof segfaulted before window (see evidence_note)",
         first_check: "main window + create/open a throwaway database",
     },
     Candidate {
@@ -631,7 +635,7 @@ pub fn validate_matrix() -> Vec<String> {
                 "{}: reported-upstream without Dec 2026 evidence",
                 c.id
             )),
-            Status::Blocked if c.evidence != KnownBlocker => {
+            Status::Blocked if !matches!(c.evidence, KnownBlocker | TestedHere) => {
                 problems.push(format!("{}: blocked without known-blocker evidence", c.id))
             }
             Status::Unknown | Status::TryFirst if c.evidence != Untested => problems.push(format!(
@@ -928,6 +932,7 @@ pub enum DiagKind {
     TrapAbort,
     MetalUnavailable,
     WebKitUnavailable,
+    Segfault,
     Other,
 }
 
@@ -942,6 +947,7 @@ impl DiagKind {
             DiagKind::TrapAbort => "trap-abort",
             DiagKind::MetalUnavailable => "metal-unavailable",
             DiagKind::WebKitUnavailable => "webkit-unavailable",
+            DiagKind::Segfault => "segfault",
             DiagKind::Other => "other",
         }
     }
@@ -955,6 +961,7 @@ impl DiagKind {
             "trap-abort" => Some(DiagKind::TrapAbort),
             "metal-unavailable" => Some(DiagKind::MetalUnavailable),
             "webkit-unavailable" => Some(DiagKind::WebKitUnavailable),
+            "segfault" => Some(DiagKind::Segfault),
             "other" => Some(DiagKind::Other),
             _ => None,
         }
@@ -1459,7 +1466,7 @@ mod tests {
     fn try_order_is_oss_unblocked_and_deterministic() {
         let order = ranked_try_order();
         assert!(order.iter().all(|(c, _)| c.oss && c.status != Blocked));
-        assert_eq!(order.len(), summary().oss - 2); // minus 2 blocked OSS rows
+        assert_eq!(order.len(), summary().oss - 3); // minus 3 blocked OSS rows
         let again = ranked_try_order();
         assert_eq!(
             order

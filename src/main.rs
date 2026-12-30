@@ -22,7 +22,7 @@ use engine_darling::app_matrix::{draft_upstream_issue, find_candidate, matrix_js
 use engine_darling::bundle::{plan_path, BundleKind, PlanStatus};
 use engine_darling::bundled_pack::{verify_bundled_dir, Manifest};
 use engine_darling::diag::{diags_to_json, parse_stderr};
-use engine_darling::gui_detect::{assess_owned, DisplayEnv};
+use engine_darling::gui_detect::{assess_loads, DisplayEnv, LoadCommand};
 use engine_darling::host_libs::{default_host_lib_dirs, inspect as inspect_host_libs};
 use engine_darling::pkg_dmg::{extraction_plan, inspect_path};
 use engine_darling::{
@@ -141,16 +141,21 @@ fn gui_check(path: &std::path::Path) -> ExitCode {
     let bp = plan_path(path);
     let exe = bp.executable.clone().unwrap_or_else(|| path.to_path_buf());
     let mut libs: Vec<String> = Vec::new();
+    let mut loads: Vec<LoadCommand> = Vec::new();
     if bp.kind == BundleKind::App || bp.kind == BundleKind::MachO {
         if let Ok(bytes) = std::fs::read(&exe) {
             // Load commands live in first MiB for real binaries; cap read.
-            libs = linked_libraries(&bytes[..bytes.len().min(4 * 1024 * 1024)])
-                .into_iter()
-                .map(|l| l.path)
-                .collect();
+            for l in linked_libraries(&bytes[..bytes.len().min(4 * 1024 * 1024)]) {
+                loads.push(if l.weak {
+                    LoadCommand::weak(l.path.clone())
+                } else {
+                    LoadCommand::new(l.path.clone())
+                });
+                libs.push(l.path);
+            }
         }
     }
-    let gui = assess_owned(&libs, &DisplayEnv::from_env());
+    let gui = assess_loads(&loads, &DisplayEnv::from_env());
     let bundled = std::env::var_os("UNIVERSAL_DARLING_BUNDLED_LIBS").map(PathBuf::from);
     let host = inspect_host_libs(
         &default_host_lib_dirs(),
@@ -159,10 +164,16 @@ fn gui_check(path: &std::path::Path) -> ExitCode {
         std::env::var("LD_LIBRARY_PATH").ok().as_deref(),
     );
     let libs_json: Vec<String> = libs.iter().map(|l| engine_darling::json_str(l)).collect();
+    let weak_json: Vec<String> = loads
+        .iter()
+        .filter(|l| l.weak)
+        .map(|l| engine_darling::json_str(&l.path))
+        .collect();
     println!(
-        "{{\"bundle\":{},\"linked_libraries\":[{}],\"gui\":{},\"host_libs\":{},\"probe\":{}}}",
+        "{{\"bundle\":{},\"linked_libraries\":[{}],\"weak_linked_libraries\":[{}],\"gui\":{},\"host_libs\":{},\"probe\":{}}}",
         bp.to_json(),
         libs_json.join(","),
+        weak_json.join(","),
         gui.to_json(),
         host.to_json(),
         probe_darling(None).to_json()

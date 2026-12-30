@@ -178,15 +178,16 @@ impl Framework {
         match self {
             Framework::SwiftUi
             | Framework::SwiftData
-            | Framework::Metal
-            | Framework::MetalKit
             | Framework::WebKit
             | Framework::UiKit
-            | Framework::Carbon
             | Framework::Network
             | Framework::Combine
             | Framework::CryptoKit => Support::Missing,
-            Framework::AppKit | Framework::Cocoa => Support::Partial,
+            Framework::AppKit
+            | Framework::Cocoa
+            | Framework::Carbon
+            | Framework::Metal
+            | Framework::MetalKit => Support::Partial, // KeePassXC 2.8 proof 2026-12-30: dyld loads, icon flashes, then segfault — partial, not missing
             _ => Support::Available,
         }
     }
@@ -1111,15 +1112,34 @@ mod tests {
     fn metal_beats_appkit_and_may_need_display() {
         let a = assess(&[APPKIT, METAL], &desktop());
         assert_eq!(a.kind(), GuiKind::Metal);
-        assert_eq!(a.missing_frameworks, vec![Framework::Metal]);
-        // Metal alone headless: missing-framework blocker, but no
-        // spurious no-display blocker (compute can be headless).
+        assert!(
+            a.missing_frameworks.is_empty() && a.partial_frameworks.contains(&Framework::Metal)
+        );
+        assert!(
+            a.ok(),
+            "Carbon/Metal partial must not false-block: {:?}",
+            a.blockers
+        );
         let b = assess(&[METAL], &headless());
         assert!(!b.needs_display() && b.classification.may_need_display);
         assert!(!b.blockers.iter().any(|x| x.code == "no-display"));
-        assert!(b.blockers.iter().any(|x| x.code == "missing-framework"));
     }
 
+    #[test]
+    fn carbon_metal_weak_or_strong_warn_not_block() {
+        let carbon = "/System/Library/Frameworks/Carbon.framework/Versions/A/Carbon";
+        let a = assess_loads(
+            &[
+                LoadCommand::new(APPKIT),
+                LoadCommand::weak(carbon),
+                LoadCommand::weak(METAL),
+            ],
+            &desktop(),
+        );
+        assert!(a.ok() && a.missing_frameworks.is_empty());
+        let b = assess(&[APPKIT, carbon, METAL], &desktop());
+        assert!(b.ok() && b.partial_frameworks.contains(&Framework::Carbon));
+    }
     #[test]
     fn webkit_beats_appkit_and_is_missing() {
         let a = assess(&[APPKIT, WEBKIT], &desktop());

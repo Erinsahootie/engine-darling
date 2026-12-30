@@ -16,9 +16,9 @@ fn counts_and_honest_labels() {
     assert_eq!(s.oss, 29);
     assert_eq!(s.non_oss_reference, 4);
     assert_eq!(s.reported_upstream, 4);
-    assert_eq!(s.try_first, 6);
+    assert_eq!(s.try_first, 5);
     assert_eq!(s.unknown, 20);
-    assert_eq!(s.blocked, 3);
+    assert_eq!(s.blocked, 4);
     assert!(validate_matrix().is_empty(), "{:?}", validate_matrix());
 
     // Only VLC is an OSS reported row; Steam/Cuphead/AoE2 are
@@ -43,7 +43,7 @@ fn counts_and_honest_labels() {
 #[test]
 fn scoring_and_try_order() {
     let order = ranked_try_order();
-    assert_eq!(order.len(), 27); // 29 OSS minus 2 blocked OSS
+    assert_eq!(order.len(), 26); // 29 OSS minus 3 blocked OSS
     assert!(order
         .iter()
         .all(|(c, _)| c.oss && c.status != Status::Blocked));
@@ -51,18 +51,17 @@ fn scoring_and_try_order() {
     assert_eq!(order[0].0.id, "vlc");
     assert!(order.windows(2).all(|w| w[0].1.total >= w[1].1.total));
     // Small offline Qt beats huge Electron/Gecko rows.
+    assert!(order.iter().all(|(c, _)| c.id != "keepassxc")); // tested segfault, blocked
     let pos = |id: &str| order.iter().position(|(c, _)| c.id == id).unwrap();
-    assert!(pos("keepassxc") < pos("vscodium"));
-    assert!(pos("keepassxc") < pos("firefox"));
     assert!(pos("transmission") < pos("libreoffice"));
     // Blocked scores below everything in the full ranking.
     let all = ranked_all();
     assert_eq!(all.len(), 33);
     assert!(all.last().unwrap().0.status == Status::Blocked);
     // Reasons are auditable, not a bare number.
-    let score = score_candidate(find_candidate("keepassxc").unwrap());
+    let score = score_candidate(find_candidate("qbittorrent").unwrap());
     assert!(score.reasons.iter().any(|r| r.contains("try-first")));
-    assert!(score.to_json().contains("\"candidate_id\":\"keepassxc\""));
+    assert!(score.to_json().contains("\"candidate_id\":\"qbittorrent\""));
 }
 
 #[test]

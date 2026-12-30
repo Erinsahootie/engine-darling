@@ -52,6 +52,8 @@ pub enum DiagKind {
     MetalUnavailable,
     /// WebKit framework/process failure.
     WebKitUnavailable,
+    /// SIGSEGV / exit 139, no dyld cause (KeePassXC 2.8 proof).
+    Segfault,
 }
 
 impl DiagKind {
@@ -66,6 +68,7 @@ impl DiagKind {
             DiagKind::TrapAbort => "trap-abort",
             DiagKind::MetalUnavailable => "metal-unavailable",
             DiagKind::WebKitUnavailable => "webkit-unavailable",
+            DiagKind::Segfault => "segfault",
         }
     }
 }
@@ -310,6 +313,15 @@ fn classify_line(line: &str) -> Option<Found> {
             Some(line),
         )));
     }
+    if is_segfault_line(&lower) {
+        return Some(Found::Complete(build(
+            DiagKind::Segfault,
+            None,
+            None,
+            None,
+            Some(line),
+        )));
+    }
     if is_trap_line(&lower) {
         return Some(Found::Complete(build(
             DiagKind::TrapAbort,
@@ -364,12 +376,19 @@ fn is_webkit_line(lower: &str) -> bool {
             || lower.contains("terminated"))
 }
 
+fn is_segfault_line(lower: &str) -> bool {
+    lower.contains("segmentation fault")
+        || lower.contains("sigsegv")
+        || lower.contains("signal 11")
+        || lower.contains("exit:139")
+        || lower.contains("exit 139")
+        || lower.contains("exit code 139")
+}
 fn is_trap_line(lower: &str) -> bool {
     lower.contains("abort trap")
         || lower.contains("trace/bpt trap")
         || lower.contains("illegal instruction")
         || lower.contains("bus error")
-        || lower.contains("segmentation fault")
         || lower.ends_with(": abort")
         || lower.contains(": abort ")
         || lower.contains("uncaught exception")
@@ -520,6 +539,10 @@ fn messages(
         DiagKind::WebKitUnavailable => (
             "WebKit (WKWebView/WebContent) is absent or crashing under Darling; check Darling's WebKit coverage — embedded web views are a known gap.".to_string(),
             "The app needs Apple's WebKit web view, which is not available under Darling.".to_string(),
+        ),
+        DiagKind::Segfault => (
+            "Process segfaulted (SIGSEGV, shell exit 139) with no dyld error; icon may flash then vanish. Record app/version, Darling nightly, direct-vs-Universal repro for upstream; likely unimplemented/stub Darling call.".to_string(),
+            "The app crashed with a segmentation fault under Darling.".to_string(),
         ),
     }
 }
@@ -796,6 +819,17 @@ mod tests {
         assert_eq!(d[1].framework.as_deref(), Some("SwiftUI"));
     }
 
+    #[test]
+    fn segfault_exit_139() {
+        for s in [
+            "Segmentation fault\n",
+            "EXIT:139\n",
+            "process died SIGSEGV signal 11\n",
+        ] {
+            let d = parse_stderr(s);
+            assert_eq!(d[0].kind, DiagKind::Segfault, "{s}");
+        }
+    }
     #[test]
     fn trap_abort_variants() {
         for line in [

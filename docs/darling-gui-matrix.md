@@ -58,13 +58,13 @@ our verification, and that non-OSS rows are never `try-first`.
 
 ## 3. The matrix (33 rows: 29 OSS + 4 non-OSS references)
 
-Counts: 4 `reported-upstream` (1 OSS), 6 `try-first`,
-20 `unknown`, 3 `blocked` (2 OSS + Xcode).
+Counts: 4 `reported-upstream` (1 OSS), 5 `try-first`,
+20 `unknown`, 4 `blocked` (3 OSS + Xcode). KeePassXC 2.8.0 tested 2026-12-30: icon flash, segfault exit 139 direct + Universal.
 
 | app | OSS | status | risk tags | first check |
 |---|---|---|---|---|
 | VLC | yes | reported-upstream | appkit, coreaudio, opengl, separate-arch-downloads | window + local file plays with audio |
-| KeePassXC | yes | try-first | qt, separate-arch-downloads | window + throwaway database |
+| KeePassXC | yes | blocked (tested-here segfault 139, 2026-12-30) | qt, appkit, carbon, metal, separate-arch-downloads | window + throwaway database |
 | qBittorrent | yes | try-first | qt, separate-arch-downloads | window reaches idle, no torrent added |
 | Transmission | yes | try-first | appkit | window + preferences render |
 | HandBrake | yes | try-first | appkit, sparkle-updater | window + short file scans as source |
