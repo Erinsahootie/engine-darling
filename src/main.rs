@@ -18,10 +18,13 @@
 //! argv with the allowlisted environment (failing gracefully, and
 //! creating nothing, if Darling is absent).
 
+use engine_darling::app_matrix::{draft_upstream_issue, find_candidate, matrix_json, parse_record};
 use engine_darling::bundle::{plan_path, BundleKind, PlanStatus};
+use engine_darling::bundled_pack::{verify_bundled_dir, Manifest};
 use engine_darling::diag::{diags_to_json, parse_stderr};
 use engine_darling::gui_detect::{assess_owned, DisplayEnv};
 use engine_darling::host_libs::{default_host_lib_dirs, inspect as inspect_host_libs};
+use engine_darling::pkg_dmg::{extraction_plan, inspect_path};
 use engine_darling::{
     default_container_dir, descriptor_prefix, guardian_ask_capabilities, linked_libraries,
     parse_prefix, probe_darling, Descriptor, Fnv1a64, LaunchPlan, MachO,
@@ -46,7 +49,7 @@ fn read_macho(path: &PathBuf) -> Result<MachO, String> {
 
 fn usage() -> ExitCode {
     eprintln!(
-        "usage:\n  engine-darling probe\n  engine-darling inspect <mach-o-file>\n  engine-darling gui-check <mach-o|.app|.pkg|.dmg>\n  engine-darling host-check [--bundled <dir>]\n  engine-darling diag < stderr.txt\n  \
+        "usage:\n  engine-darling probe\n  engine-darling inspect <mach-o-file>\n  engine-darling gui-check <mach-o|.app|.pkg|.dmg>\n  engine-darling host-check [--bundled <dir>]\n  engine-darling diag < stderr.txt\n  engine-darling pkg-dmg <file.pkg|.mpkg|.dmg> [extract-dest]\n  engine-darling bundled-verify <dir> <manifest>\n  engine-darling matrix\n  engine-darling upstream-draft < record.txt\n  \
          engine-darling plan [--prefix <abs-path>] [--dry-run|--execute --accept-guardian-ask] <mach-o-file> [-- args...]\n\
          plan is a dry run by default; --execute is the explicit opt-in and\n\
          requires --accept-guardian-ask (allow-once for the guardian ask\n\
@@ -116,6 +119,19 @@ fn main() -> ExitCode {
         },
         Some("host-check") => host_check(&argv[1..]),
         Some("diag") => diag_cmd(),
+        Some("pkg-dmg") => match argv.get(1) {
+            Some(path) => pkg_dmg_cmd(&PathBuf::from(path), argv.get(2).map(PathBuf::from)),
+            None => usage(),
+        },
+        Some("bundled-verify") => match (argv.get(1), argv.get(2)) {
+            (Some(d), Some(m)) => bundled_verify(&PathBuf::from(d), &PathBuf::from(m)),
+            _ => usage(),
+        },
+        Some("matrix") => {
+            println!("{}", matrix_json());
+            ExitCode::SUCCESS
+        }
+        Some("upstream-draft") => upstream_draft(),
         _ => usage(),
     }
 }
@@ -379,6 +395,68 @@ fn plan(args: &[String]) -> ExitCode {
         }
         Err(e) => {
             eprintln!("plan: wait {}: {e}", plan.argv[0]);
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn pkg_dmg_cmd(path: &std::path::Path, dest: Option<PathBuf>) -> ExitCode {
+    match inspect_path(path) {
+        Ok(i) => {
+            let dest = dest.unwrap_or_else(|| PathBuf::from("/tmp/universal-darling-extract"));
+            println!(
+                "{{\"inspection\":{},\"extraction_plan\":{}}}",
+                i.to_json(),
+                extraction_plan(&i, path, &dest).to_json()
+            );
+            ExitCode::SUCCESS
+        }
+        Err(e) => {
+            eprintln!("pkg-dmg: {e}");
+            ExitCode::FAILURE
+        }
+    }
+}
+fn bundled_verify(dir: &std::path::Path, manifest_path: &std::path::Path) -> ExitCode {
+    let text = match std::fs::read_to_string(manifest_path) {
+        Ok(t) => t,
+        Err(e) => {
+            eprintln!("bundled-verify: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let manifest = match Manifest::parse(&text) {
+        Ok(m) => m,
+        Err(e) => {
+            eprintln!("bundled-verify: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    match verify_bundled_dir(dir, &manifest) {
+        Ok(r) => {
+            println!("{}", r.to_json());
+            if r.ok() {
+                ExitCode::SUCCESS
+            } else {
+                ExitCode::FAILURE
+            }
+        }
+        Err(e) => {
+            eprintln!("bundled-verify: {e}");
+            ExitCode::FAILURE
+        }
+    }
+}
+fn upstream_draft() -> ExitCode {
+    let mut text = String::new();
+    let _ = std::io::stdin().take(1024 * 1024).read_to_string(&mut text);
+    match parse_record(&text) {
+        Ok(r) => {
+            print!("{}", draft_upstream_issue(&r, find_candidate(&r.app)));
+            ExitCode::SUCCESS
+        }
+        Err(e) => {
+            eprintln!("upstream-draft: {e}");
             ExitCode::FAILURE
         }
     }

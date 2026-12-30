@@ -174,6 +174,18 @@ cargo test
   stdin. See `docs/darling-gui-compat.md`. No separate repo: this all
   fits engine-darling. GUI proof on Joel's box still owed — sandbox
   has no Darling.
+- **GUI compat round 2 (2026-12-30)**: bundled-libs packaging
+  (`scripts/package-bundled-libs.sh`, dry-run default, `dpkg-deb -x`
+  extraction only, no apt/install; `bundled-verify <dir> <manifest>`
+  checks sha256/size/soname/license, extra/missing/symlink refused),
+  `pkg-dmg <file> [dest]` inspect-only (xar header, UDIF koly trailer,
+  encrypted/mpkg honest status, extraction argv plan only — installer
+  scripts never auto-run, extracted-entry traversal/link-escape
+  validation), `matrix` (33 OSS/reference GUI candidates, honest
+  reported-vs-untested labels, try order; see
+  `docs/darling-gui-matrix.md`), `upstream-draft < record.txt`
+  (redacted Darling issue draft, never auto-filed). Sandbox has no
+  Darling/display, so no real GUI app was run here; on-box matrix
+  proof still owed.
 - **Not yet**: `.pkg` install execution, `.dmg` mounting, `darling exec`
-  direct mode, prefix lifecycle (`darling shutdown`/`status`), and
-  bundled-libs packaging itself (plan/detection only).
+  direct mode, prefix lifecycle (`darling shutdown`/`status`).

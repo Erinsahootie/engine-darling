@@ -23,10 +23,13 @@ use std::ffi::OsStr;
 use std::fmt;
 use std::path::{Path, PathBuf};
 
+pub mod app_matrix;
 pub mod bundle;
+pub mod bundled_pack;
 pub mod diag;
 pub mod gui_detect;
 pub mod host_libs;
+pub mod pkg_dmg;
 
 // Mach-O magics, as read little-endian from the first 4 bytes.
 pub const MH_MAGIC_64_LE: u32 = 0xfeed_facf; // bytes CF FA ED FE (native LE thin64)
