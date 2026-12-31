@@ -63,12 +63,12 @@ our verification, and that non-OSS rows are never `try-first`.
 ## 3. The matrix (33 rows: 29 OSS + 4 non-OSS references)
 
 Counts: 1 `verified-here` (VLC), 3 `reported-upstream` (non-OSS), 5 `try-first`,
-20 `unknown`, 4 `blocked` (3 OSS + Xcode). KeePassXC 2.8.0 tested 2026-12-30: icon flash, segfault exit 139 direct + Universal.
+20 `unknown`, 4 `blocked` (3 OSS + Xcode). KeePassXC 2.8.0 tested 2026-12-30: icon flash, segfault exit 139 direct + Universal; cocoa/macstyle plugins load, OpenGL forcing no help — Carbon/AppKit ranked above Metal.
 
 | app | OSS | status | risk tags | first check |
 |---|---|---|---|---|
 | VLC | yes | verified-here (3.0.24 window, 2026-12-30) | appkit, coreaudio, opengl, separate-arch-downloads | local file plays with audio (window done) |
-| KeePassXC | yes | blocked (tested-here segfault 139, 2026-12-30) | qt, appkit, carbon, metal, separate-arch-downloads | RHI-opengl rerun, then window + throwaway database (docs/keepassxc-qt6-crash.md) |
+| KeePassXC | yes | blocked (tested-here segfault 139, 2026-12-30) | qt, appkit, carbon, metal, separate-arch-downloads | backtrace, then patch 0003 + rebuild, window + throwaway database (docs/keepassxc-qt6-crash.md) |
 | qBittorrent | yes | try-first | qt, separate-arch-downloads | window reaches idle, no torrent added |
 | Transmission | yes | try-first | appkit | window + preferences render |
 | HandBrake | yes | try-first | appkit, sparkle-updater | window + short file scans as source |

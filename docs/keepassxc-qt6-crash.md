@@ -18,36 +18,33 @@ Joel, 2026-12-30: *"lets do the darling appkit/metal layer."*
   (gui-check output, 2026-12-30.)
 
 No dyld error matters: a plain missing *linked* symbol usually
-aborts cleanly in dyld. Segfault pre-window points at (a) a
-dlopen'd plugin failing/partly loading, (b) a framework returning
-something the app then dereferences, or (c) an unrecognized
-selector / trap inside AppKit. Ranked candidates:
+aborts cleanly in dyld. Segfault pre-window points at a framework
+returning something the app then dereferences, or an unrecognized
+selector / trap inside AppKit/Carbon during platform init.
 
-## 1. Metal device returned but unusable → Qt QRhi crash
-
-Qt 6 defaults its scene-graph/RHI backend to Metal on macOS;
-a `QWindow` Metal surface gets a `CAMetalLayer`. Cider/MacOBlox's
-Darling notes (2026-10-01) document exactly this failure shape:
-some Darling builds return a device from
-`MTLCreateSystemDefaultDevice` that Darling's Metal cannot carry,
-so Metal-preferring apps crash instead of taking their OpenGL
-fallback; interposing nil device + empty `MTLCopyAllDevices`
-fixed it there.
-
-**Test with no rebuild first** (Joel's box):
+## Update 2026-12-30 evening (Joel's box): plugins load, still 139
 
 ```bash
 QSG_RHI_BACKEND=opengl QT_OPENGL=software QT_DEBUG_PLUGINS=1 \
   timeout 30 /opt/darling/bin/darling shell \
   /Volumes/SystemRoot/home/infektedpc/universal-samples/keepassxc/KeePassXC/KeePassXC.app/Contents/MacOS/KeePassXC
-echo EXIT:$?
-# also try QSG_RHI_BACKEND=software
+# EXIT:139
 ```
 
-Window appears ⇒ Metal path confirmed; permanent form is patch
-`0004-metal-no-device-fallback.patch` (experimental).
+`QT_DEBUG_PLUGINS=1` output (env does propagate into Darling):
+`libqcocoa.dylib` metadata found, keys `("cocoa")`, **loaded
+library**; `libqmacstyle.dylib` metadata found, keys `("macos")`,
+**loaded library**; then segfault, no further Qt chatter. The
+`:com.apple.provenance` sidecar files Qt probes are noise
+("not a valid Mach-O, file too small" — xattr artifacts from the
+7z DMG extract, correctly rejected as not-a-plugin).
 
-## 2. Qt cocoa platform plugin vs Carbon HIToolbox
+So the crash is *after* cocoa QPA + mac style load, during
+QApplication/platform-integration init (NSApplication setup,
+input-method/keyboard-layout query, first NSWindow) — and it
+survives forcing OpenGL/software rendering. Ranking revised:
+
+## 1. Carbon HIToolbox TIS during cocoa platform init (now top)
 
 Qt's cocoa QPA plugin references
 `TISCopyInputMethodKeyboardLayoutOverride` (HIToolbox Text Input
@@ -58,18 +55,38 @@ is correct behaviour, not a fake. A platform plugin is dlopen'd,
 so its load failure need not look like a clean dyld abort.
 
 Patch: `0003-carbon-tis-input-override.patch` (experimental).
-`QT_DEBUG_PLUGINS=1` in the test above also shows whether
-`libqcocoa.dylib` loads at all — read that output first.
+Promoted to top 2026-12-30: `libqcocoa` *does* load, so this is
+no longer a plugin-load failure — it's what cocoa init calls
+next, and keyboard-layout/input-method query is exactly that
+phase. Wire 0003 first on rebuild.
 
-## 3. NSWindow titlebar selectors missing
+## 2. AppKit NSWindow / NSApplication init selectors
 
 Darling's NSWindow lacked `setTitlebarAppearsTransparent:`,
 `setTitleVisibility:` + getters (MacOBlox notes: unrecognized
-selector, reached on the Metal path). Qt cocoa sets window chrome
+selector). Qt cocoa sets window chrome
 during creation. Cosmetic hints; no-op setters + macOS-default
 getters are safe. Patch:
 `0005-appkit-nswindow-titlebar-selectors.patch` (experimental —
 category shadowing warning in its header).
+
+## 3. Metal device returned but unusable → Qt QRhi crash (demoted)
+
+Qt 6 defaults its scene-graph/RHI backend to Metal on macOS;
+a `QWindow` Metal surface gets a `CAMetalLayer`. Cider/MacOBlox's
+Darling notes (2026-10-01) document exactly this failure shape:
+some Darling builds return a device from
+`MTLCreateSystemDefaultDevice` that Darling's Metal cannot carry,
+so Metal-preferring apps crash instead of taking their OpenGL
+fallback; interposing nil device + empty `MTLCopyAllDevices`
+fixed it there.
+
+Demoted 2026-12-30: the no-rebuild OpenGL/software test above
+still segfaulted, and KeePassXC is Qt *Widgets*, not Quick —
+`QSG_RHI_BACKEND` may not even be on its path. Metal stays a
+candidate only via QtGui's default surface format. Patch
+`0004-metal-no-device-fallback.patch` (experimental) stays in
+the series, last to wire.
 
 ## 4. Startup probes: ScreenCaptureKit / LocalAuthentication / PCSC
 
