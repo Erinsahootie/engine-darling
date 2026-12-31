@@ -97,20 +97,84 @@ segfaults pre-window too. No stub written: no reported missing
 symbol yet, and faking auth/capture answers would be wrong.
 Needs a backtrace to accuse.
 
-## Getting the backtrace (next on-box step)
+## Update 2026-12-30 late (Joel's box): backtrace blocked, style ruled out
+
+More no-rebuild probes, all still **exit 139**:
+
+- `DYLD_PRINT_LIBRARIES=1`: last loads before crash are
+  `libqcocoa.dylib`, AppKit Wayland+X11 backends, native
+  libX11/libXext/libXRandR/libXcursor/libxkbfile, CoreGraphics
+  Wayland+X11 backends, libXi, libEGL, then
+  `libqmacstyle.dylib` — crash after that, no dyld error.
+- `QT_QPA_PLATFORM=cocoa` → 139. `-style Fusion` → 139, so the
+  mac style plugin is not the trigger either.
+- **Host gdb blocked:** `gdb --args /opt/darling/bin/darling shell …`
+  → "darling was started with privileges, but not as root
+  (installed set-group-ID or with file capabilities…)". gdb strips
+  the setuid/setgid bit Darling needs; inferior exited 01, no stack.
+- **Darling lldb blocked:** `/usr/bin/lldb` exists in the prefix
+  (Mach-O universal x86_64+arm64) but is an xcrun shim:
+  `xcrun: developer path '/Library/Developer/CommandLineTools/' is
+  invalid, failed to execute '…/usr/bin/xcrun': No such file or
+  directory`. `DEVELOPER_DIR=/usr` outside *and* inside
+  (`darling shell sh -c 'DEVELOPER_DIR=/usr exec /usr/bin/lldb …'`)
+  both ignored — still the same xcrun error. No gdb inside Darling
+  (`/usr/bin/gdb`: no such file).
+- Coredumps: `coredumpctl` shows the three `mldr` SIGSEGVs with
+  core `none` — nothing to post-mortem.
+
+So no backtrace is available on this install without first fixing
+Darling's lldb/xcrun shim or building Darling ourselves. That
+flips the order: **wire patch 0003 and rebuild Darling** — a
+self-built Darling also gives us symbols and a working debugger
+path if 0003 alone doesn't fix it.
+
+## Next: wire 0003 + rebuild Darling (Joel's box)
+
+One patch at a time, 0003 first (top-ranked). Do not wire
+0004/0005 in the same build or we won't know which one mattered.
 
 ```bash
-# inside Darling, if gdb exists there; else host gdb on mldr
-darling shell gdb --args /Volumes/SystemRoot/.../KeePassXC
-# or capture Qt plugin + dyld chatter:
-QT_DEBUG_PLUGINS=1 DYLD_PRINT_LIBRARIES=1 timeout 30 \
-  /opt/darling/bin/darling shell /Volumes/SystemRoot/.../KeePassXC \
-  > /tmp/kp-debug.log 2>&1; tail -50 /tmp/kp-debug.log
+# 1. Darling source at the nightly's commit, submodules included
+git clone https://github.com/darlinghq/darling.git ~/darling-src
+cd ~/darling-src && git checkout 589edfaa27
+git submodule update --init --recursive   # big; expect a wait
+
+# 2. Verify 0003's symbol really is absent before adding it
+grep -rn TISCopyInputMethodKeyboardLayoutOverride src/ || echo ABSENT-OK
+#    if it IS present, stop: 0003 would duplicate-define; tell us.
+
+# 3. Apply the patchset (experimental included) from engine-darling
+cd /media/infektedpc/1TB/Workspace/engine-darling && git pull
+scripts/apply-darling-patches.sh --check ~/darling-src
+scripts/apply-darling-patches.sh --all   ~/darling-src
+#    stamp lands at ~/darling-src/.universal-darling-patches
+
+# 4. Wire 0003 into the build: add universal-tis-stubs.c to the
+#    Carbon/HIToolbox sources in
+#    ~/darling-src/src/frameworks/Carbon/CMakeLists.txt
+#    (find the HIToolbox source list; one line, same style as
+#    its neighbours). 0001/0002/0004/0005 stay unwired this round.
+
+# 5. Build + install to a side prefix, NOT over /opt/darling yet
+mkdir -p ~/darling-src/build && cd ~/darling-src/build
+cmake .. -DCMAKE_INSTALL_PREFIX=$HOME/darling-universal
+make -j$(nproc)        # long build; paste any error verbatim
+make install           # may need the setuid step Darling docs name
+
+# 6. Proof: KeePassXC under the patched build
+timeout 30 ~/darling-universal/bin/darling shell \
+  /Volumes/SystemRoot/home/infektedpc/universal-samples/keepassxc/KeePassXC/KeePassXC.app/Contents/MacOS/KeePassXC
+echo EXIT:$?
 ```
 
-Whatever symbol/selector that names becomes the next patch —
-per patchset rules, no speculative stubs beyond the three
-documented candidates above.
+Window → 0003 is the fix, promote it to `ready` with proof noted,
+then repeat the same dance for 0005/0004 only if still needed.
+Still 139 → now we have our own build: rerun under the built
+tree's lldb (real binary, no xcrun shim) or host gdb on the
+non-setuid side install, and the backtrace names the next patch.
+Either way paste the tail; `/opt/darling` nightly stays untouched
+as the known-good VLC install until the patched build proves out.
 
 ## Status
 

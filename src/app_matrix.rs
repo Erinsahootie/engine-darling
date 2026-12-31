@@ -312,12 +312,12 @@ pub const CANDIDATES: &[Candidate] = &[
     Candidate {
         id: "keepassxc", name: "KeePassXC", category: "password manager", license: "GPL-2.0-or-later",
         oss: true, status: Blocked, evidence: TestedHere,
-        evidence_note: "tested here 2026-12-30 on Joel's Debian box: KeePassXC 2.8.0 x86_64 .app, Darling nightly 20261228; dock icon flashed then segfault exit 139, direct darling shell and Universal plan --execute identical, no dyld error; QT_DEBUG_PLUGINS rerun: libqcocoa + libqmacstyle load, then 139 even with QSG_RHI_BACKEND=opengl QT_OPENGL=software",
+        evidence_note: "tested here 2026-12-30 on Joel's Debian box: KeePassXC 2.8.0 x86_64 .app, Darling nightly 20261228; dock icon flashed then segfault exit 139, direct darling shell and Universal plan --execute identical, no dyld error; QT_DEBUG_PLUGINS rerun: libqcocoa + libqmacstyle load, then 139 even with QSG_RHI_BACKEND=opengl QT_OPENGL=software, QT_QPA_PLATFORM=cocoa, and -style Fusion; backtrace blocked: host gdb strips Darling setuid, Darling lldb is broken xcrun shim ignoring DEVELOPER_DIR, coredumpctl core none",
         project_url: "https://keepassxc.org/",
         risk_tags: &[R::Qt, R::AppKit, R::Carbon, R::Metal, R::SeparateArchDownloads],
         complexity: Low, needs_account: false, needs_network: false,
         rationale: "small Qt app; segfaulted after cocoa/style plugins load, OpenGL forcing no help; Carbon TIS (0003) + AppKit titlebar (0005) now ranked above Metal (0004), see docs/keepassxc-qt6-crash.md",
-        first_check: "backtrace (gdb in Darling / DYLD_PRINT_LIBRARIES), then wire patch 0003 + rebuild, main window + throwaway database",
+        first_check: "wire patch 0003 only + rebuild Darling to side prefix (docs/keepassxc-qt6-crash.md), KeePassXC main window + throwaway database; backtrace via self-built tree if still 139",
     },
     Candidate {
         id: "qbittorrent", name: "qBittorrent", category: "file sharing", license: "GPL-2.0-or-later",
