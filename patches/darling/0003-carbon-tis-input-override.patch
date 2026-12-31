@@ -1,0 +1,41 @@
+Subject: [universal] Carbon HIToolbox TISCopyInputMethodKeyboardLayoutOverride -> NULL
+Status: experimental-verify-wiring
+Framework: Carbon (HIToolbox)
+Symbols: TISCopyInputMethodKeyboardLayoutOverride
+Source: darlinghq/darling#4479 (Qt cocoa plugin, MuseScore); KeePassXC Qt6 candidate
+Verify: symbol absent in tree (nm); wire into Carbon/HIToolbox sources; Qt app reaches window
+
+diff --git a/src/frameworks/Carbon/HIToolbox/universal-tis-stubs.c b/src/frameworks/Carbon/HIToolbox/universal-tis-stubs.c
+new file mode 100644
+index 0000000..0000000
+--- /dev/null
++++ b/src/frameworks/Carbon/HIToolbox/universal-tis-stubs.c
+@@ -0,0 +1,28 @@
++/*
++ * Universal local patch: Carbon Text Input Sources stub.
++ *
++ * Qt's cocoa platform plugin references
++ * TISCopyInputMethodKeyboardLayoutOverride; Darling master lacked
++ * it (darlinghq/darling #4479, found via MuseScore). Documented
++ * behaviour: return the input source overriding the current input
++ * method's keyboard layout, or NULL when there is none. Darling
++ * has no input-method override, so NULL is correct, not a fake.
++ *
++ * KeePassXC 2.8.0 (Qt 6.11) segfaulted on Joel's box 2026-12-30
++ * with NO dyld error, so this is a candidate, not a proven cause:
++ * a dlopen'd platform plugin failing to load can surface later
++ * and uglier than a clean dyld abort.
++ *
++ * STATUS: experimental. VERIFY the symbol is absent first
++ * (duplicate definition if Darling added it), then wire this file
++ * into Carbon/HIToolbox's CMakeLists sources.
++ */
++#include <CoreFoundation/CoreFoundation.h>
++
++/* TISInputSourceRef is an opaque CF type; void* keeps this stub
++ * free of HIToolbox header layout assumptions. Caller owns the
++ * return (Copy rule) -- NULL needs no release. */
++void *TISCopyInputMethodKeyboardLayoutOverride(void)
++{
++	return NULL;
++}

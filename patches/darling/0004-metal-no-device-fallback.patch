@@ -1,0 +1,51 @@
+Subject: [universal] Metal no-device fallback: MTLCreateSystemDefaultDevice -> NULL
+Status: experimental-verify-no-duplicate
+Framework: Metal
+Symbols: MTLCreateSystemDefaultDevice MTLCopyAllDevices
+Source: Cider/MacOBlox Darling notes 2026-10-01; KeePassXC Qt6 QRhi candidate
+Verify: symbols absent or device unusable; Qt app falls back to OpenGL/software and reaches window
+
+diff --git a/src/frameworks/Metal/universal-metal-fallback.c b/src/frameworks/Metal/universal-metal-fallback.c
+new file mode 100644
+index 0000000..0000000
+--- /dev/null
++++ b/src/frameworks/Metal/universal-metal-fallback.c
+@@ -0,0 +1,38 @@
++/*
++ * Universal local patch: report "no Metal device".
++ *
++ * Some Darling builds return a Metal device that the Metal layer
++ * cannot actually carry; apps that prefer Metal (Roblox in
++ * Cider/MacOBlox's 2026-10-01 Darling notes; Qt 6 QRhi defaults
++ * to Metal on macOS) then crash in the renderer instead of
++ * taking their OpenGL/software fallback. Returning NULL / an
++ * empty device list is the documented "no Metal here" answer
++ * and forces that fallback.
++ *
++ * KeePassXC 2.8.0 links Metal + OpenGL and segfaulted pre-window
++ * on Joel's box 2026-12-30 (exit 139, no dyld error). Candidate,
++ * not proven: first try QSG_RHI_BACKEND=opengl / software and
++ * QT_OPENGL=software with no rebuild; if that reaches a window,
++ * this patch is the permanent form of the same workaround.
++ *
++ * STATUS: experimental. VERIFY: if Darling's Metal already
++ * defines these strongly, do NOT wire this in (duplicate symbol)
++ * -- instead gate the existing implementation the same way.
++ * Weak definitions below let a strong Darling definition win
++ * where the linker supports it; confirm on the build host.
++ */
++#include <CoreFoundation/CoreFoundation.h>
++
++__attribute__((weak))
++void *MTLCreateSystemDefaultDevice(void)
++{
++	return NULL;
++}
++
++__attribute__((weak))
++CFArrayRef MTLCopyAllDevices(void)
++{
++	/* Copy rule: caller owns it. Empty, never NULL, so callers
++	 * iterating the list need no special case. */
++	return CFArrayCreate(NULL, NULL, 0, &kCFTypeArrayCallBacks);
++}

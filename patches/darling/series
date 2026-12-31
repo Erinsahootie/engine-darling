@@ -4,3 +4,6 @@
 0000-universal-patch-marker.patch
 0001-coreimage-attribute-constants.patch
 0002-mobilegestalt-safe-defaults.patch
+0003-carbon-tis-input-override.patch
+0004-metal-no-device-fallback.patch
+0005-appkit-nswindow-titlebar-selectors.patch

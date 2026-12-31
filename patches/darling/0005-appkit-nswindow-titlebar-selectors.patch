@@ -1,0 +1,61 @@
+Subject: [universal] AppKit NSWindow titlebar selectors (missing in Darling)
+Status: experimental-verify-selectors-absent
+Framework: AppKit
+Symbols: -[NSWindow setTitlebarAppearsTransparent:] -[NSWindow titlebarAppearsTransparent] -[NSWindow setTitleVisibility:] -[NSWindow titleVisibility]
+Source: Cider/MacOBlox Darling notes 2026-10-01 (unrecognized selector on Metal path)
+Verify: respondsToSelector is NO in tree; wire into AppKit sources; window chrome unchanged, no abort
+
+diff --git a/src/frameworks/AppKit/universal-nswindow-titlebar.m b/src/frameworks/AppKit/universal-nswindow-titlebar.m
+new file mode 100644
+index 0000000..0000000
+--- /dev/null
++++ b/src/frameworks/AppKit/universal-nswindow-titlebar.m
+@@ -0,0 +1,48 @@
++/*
++ * Universal local patch: NSWindow titlebar selectors.
++ *
++ * Darling's NSWindow lacked setTitlebarAppearsTransparent:,
++ * setTitleVisibility: and their getters (Cider/MacOBlox Darling
++ * notes, 2026-10-01: unrecognized-selector death, reached on
++ * the Metal path). Qt 6's cocoa plugin and modern AppKit apps
++ * set these during window creation.
++ *
++ * These are cosmetic chrome hints. Safe defaults: setters are
++ * no-ops (Darling draws its own titlebar anyway), getters report
++ * the macOS defaults (opaque titlebar, title visible). Nothing
++ * is faked that an app could act on dangerously.
++ *
++ * STATUS: experimental. VERIFY the selectors are really absent
++ * first: an ObjC category replaces a same-named class method,
++ * so wiring this in after Darling adds real implementations
++ * would silently shadow them. Remove this patch then.
++ * WIRING: add to AppKit's CMakeLists sources.
++ */
++#import <AppKit/AppKit.h>
++
++@interface NSWindow (UniversalTitlebarStubs)
++@end
++
++@implementation NSWindow (UniversalTitlebarStubs)
++
++- (BOOL)titlebarAppearsTransparent
++{
++	return NO;
++}
++
++- (void)setTitlebarAppearsTransparent:(BOOL)transparent
++{
++	(void)transparent;
++}
++
++- (NSWindowTitleVisibility)titleVisibility
++{
++	return NSWindowTitleVisible;
++}
++
++- (void)setTitleVisibility:(NSWindowTitleVisibility)visibility
++{
++	(void)visibility;
++}
++
++@end

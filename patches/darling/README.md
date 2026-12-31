@@ -58,3 +58,16 @@ then the patch header flips to `ready` with the proof noted.
 
 Darling is GPL-3.0; these patches are GPL-3.0-or-later like the rest
 of Universal, ready to upstream unchanged when Joel says go.
+
+## Current series
+
+- `0000` patch marker (ready).
+- `0001` CoreImage constants, `0002` MobileGestalt defaults
+  (experimental).
+- `0003` Carbon `TISCopyInputMethodKeyboardLayoutOverride` -> NULL
+  (Qt cocoa plugin, darling#4479).
+- `0004` Metal no-device fallback (force OpenGL/software path).
+- `0005` AppKit NSWindow titlebar selectors (cosmetic no-ops).
+- 0003-0005: KeePassXC Qt6 segfault candidates, analysis in
+  `../../docs/keepassxc-qt6-crash.md`. Experimental, unwired,
+  unbuilt; no dyld error was seen, so none is a proven cause.

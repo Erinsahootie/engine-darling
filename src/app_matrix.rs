@@ -316,8 +316,8 @@ pub const CANDIDATES: &[Candidate] = &[
         project_url: "https://keepassxc.org/",
         risk_tags: &[R::Qt, R::AppKit, R::Carbon, R::Metal, R::SeparateArchDownloads],
         complexity: Low, needs_account: false, needs_network: false,
-        rationale: "small Qt app; first real GUI proof segfaulted before window (see evidence_note)",
-        first_check: "main window + create/open a throwaway database",
+        rationale: "small Qt app; segfaulted pre-window; AppKit/Metal/Carbon patch candidates 0003-0005 in patches/darling, see docs/keepassxc-qt6-crash.md",
+        first_check: "QSG_RHI_BACKEND=opengl QT_DEBUG_PLUGINS=1 rerun, then main window + throwaway database",
     },
     Candidate {
         id: "qbittorrent", name: "qBittorrent", category: "file sharing", license: "GPL-2.0-or-later",

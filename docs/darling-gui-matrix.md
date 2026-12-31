@@ -68,7 +68,7 @@ Counts: 1 `verified-here` (VLC), 3 `reported-upstream` (non-OSS), 5 `try-first`,
 | app | OSS | status | risk tags | first check |
 |---|---|---|---|---|
 | VLC | yes | verified-here (3.0.24 window, 2026-12-30) | appkit, coreaudio, opengl, separate-arch-downloads | local file plays with audio (window done) |
-| KeePassXC | yes | blocked (tested-here segfault 139, 2026-12-30) | qt, appkit, carbon, metal, separate-arch-downloads | window + throwaway database |
+| KeePassXC | yes | blocked (tested-here segfault 139, 2026-12-30) | qt, appkit, carbon, metal, separate-arch-downloads | RHI-opengl rerun, then window + throwaway database (docs/keepassxc-qt6-crash.md) |
 | qBittorrent | yes | try-first | qt, separate-arch-downloads | window reaches idle, no torrent added |
 | Transmission | yes | try-first | appkit | window + preferences render |
 | HandBrake | yes | try-first | appkit, sparkle-updater | window + short file scans as source |
