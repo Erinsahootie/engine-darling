@@ -11,6 +11,9 @@ and use it. It changes no behaviour and promises no app runs.
   evidence note. VLC 3.0.24 intel64 GUI window/menus/playlist
   verified 2026-12-30 under Darling nightly 20261228
   (screenshot); local-file playback/audio not yet checked.
+  Transmission 4.1.5 window verified same day on Joel's screen
+  (missing arrow.up/arrow.down SF Symbol images); preferences
+  and torrent transfer not yet checked.
   `reported-upstream` means Darling's own reporting said it ran;
   `unknown`/`try-first` mean untested here.
 - **Reported set (Dec 2026):** Darling's 2026-12-03 post reports
@@ -62,7 +65,7 @@ our verification, and that non-OSS rows are never `try-first`.
 
 ## 3. The matrix (33 rows: 29 OSS + 4 non-OSS references)
 
-Counts: 1 `verified-here` (VLC), 3 `reported-upstream` (non-OSS), 5 `try-first`,
+Counts: 2 `verified-here` (VLC, Transmission), 3 `reported-upstream` (non-OSS), 4 `try-first`,
 20 `unknown`, 4 `blocked` (3 OSS + Xcode). KeePassXC 2.8.0 tested 2026-12-30: icon flash, segfault exit 139 direct + Universal; cocoa/macstyle plugins load, OpenGL/cocoa/Fusion forcing no help; backtrace blocked (gdb setuid, lldb xcrun shim) — wire 0003 + rebuild Darling next.
 
 | app | OSS | status | risk tags | first check |
@@ -70,7 +73,7 @@ Counts: 1 `verified-here` (VLC), 3 `reported-upstream` (non-OSS), 5 `try-first`,
 | VLC | yes | verified-here (3.0.24 window, 2026-12-30) | appkit, coreaudio, opengl, separate-arch-downloads | local file plays with audio (window done) |
 | KeePassXC | yes | blocked (tested-here segfault 139, 2026-12-30) | qt, appkit, carbon, metal, separate-arch-downloads | wire patch 0003 only + rebuild Darling side prefix, window + throwaway database (docs/keepassxc-qt6-crash.md) |
 | qBittorrent | yes | try-first | qt, separate-arch-downloads | window reaches idle, no torrent added |
-| Transmission | yes | try-first | appkit | window + preferences render |
+| Transmission | yes | verified-here (4.1.5 window, 2026-12-30; arrow.up/down SF Symbol images missing) | appkit | preferences pane; local .torrent add (window done) |
 | HandBrake | yes | try-first | appkit, sparkle-updater | window + short file scans as source |
 | Audacity | yes | try-first | wxwidgets, coreaudio | window + WAV import before record/playback |
 | calibre | yes | try-first | qt, webkit | library window on empty library |

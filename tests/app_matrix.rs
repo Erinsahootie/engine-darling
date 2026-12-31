@@ -15,9 +15,9 @@ fn counts_and_honest_labels() {
     assert_eq!(s.total, 33);
     assert_eq!(s.oss, 29);
     assert_eq!(s.non_oss_reference, 4);
-    assert_eq!(s.verified_here, 1);
+    assert_eq!(s.verified_here, 2);
     assert_eq!(s.reported_upstream, 3);
-    assert_eq!(s.try_first, 5);
+    assert_eq!(s.try_first, 4);
     assert_eq!(s.unknown, 20);
     assert_eq!(s.blocked, 4);
     assert!(validate_matrix().is_empty(), "{:?}", validate_matrix());
@@ -50,8 +50,10 @@ fn scoring_and_try_order() {
     assert!(order
         .iter()
         .all(|(c, _)| c.oss && c.status != Status::Blocked));
-    // Reported anchor first; scores strictly non-increasing.
-    assert_eq!(order[0].0.id, "vlc");
+    // Verified anchors first (Transmission low-complexity outranks VLC);
+    // scores strictly non-increasing.
+    assert_eq!(order[0].0.id, "transmission");
+    assert_eq!(order[1].0.id, "vlc");
     assert!(order.windows(2).all(|w| w[0].1.total >= w[1].1.total));
     // Small offline Qt beats huge Electron/Gecko rows.
     assert!(order.iter().all(|(c, _)| c.id != "keepassxc")); // tested segfault, blocked
@@ -182,11 +184,11 @@ fn redact_sensitive_covers_users_and_secrets() {
 fn matrix_json_and_sandbox_checks() {
     let json = matrix_json();
     assert!(json.contains("\"schema\":1"));
-    assert!(json.contains("\"verified_here\":1"));
+    assert!(json.contains("\"verified_here\":2"));
     assert!(json.contains("\"reported_upstream\":3"));
     assert!(json.contains(DARLING_APPDB_URL));
     assert!(json.contains(DARLING_BLOG_DEC_2026_URL));
-    assert!(json.contains("\"try_order\":[{\"id\":\"vlc\""));
+    assert!(json.contains("\"try_order\":[{\"id\":\"transmission\""));
     // Verified-here is scoped to the window; no blanket proven claim.
     assert!(!json.contains("proven"));
     assert!(!json.contains("\"status\":\"works\""));

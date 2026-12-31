@@ -330,12 +330,13 @@ pub const CANDIDATES: &[Candidate] = &[
     },
     Candidate {
         id: "transmission", name: "Transmission", category: "file sharing", license: "GPL-2.0-or-later",
-        oss: true, status: TryFirst, evidence: Untested, evidence_note: UNTESTED_NOTE,
+        oss: true, status: VerifiedHere, evidence: TestedHere,
+        evidence_note: "verified here 2026-12-30 on Joel's Debian box: Transmission 4.1.5 universal .app under Darling nightly 20261228; GUI window seen on Joel's screen; console warnings 'Could not find image named arrow.up/arrow.down' (SF Symbols missing, cosmetic); preferences/torrent transfer not yet checked",
         project_url: "https://transmissionbt.com/",
         risk_tags: &[R::AppKit],
         complexity: Low, needs_account: false, needs_network: true,
-        rationale: "small native AppKit UI: a clean AppKit-coverage probe",
-        first_check: "main window + preferences pane render",
+        rationale: "small native AppKit UI verified here; clean AppKit-coverage probe, SF Symbol images missing",
+        first_check: "preferences pane renders; add a local .torrent file (window verified 2026-12-30)",
     },
     Candidate {
         id: "handbrake", name: "HandBrake", category: "video transcoder", license: "GPL-2.0-or-later",
