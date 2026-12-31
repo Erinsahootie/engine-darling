@@ -15,16 +15,19 @@ fn counts_and_honest_labels() {
     assert_eq!(s.total, 33);
     assert_eq!(s.oss, 29);
     assert_eq!(s.non_oss_reference, 4);
-    assert_eq!(s.reported_upstream, 4);
+    assert_eq!(s.verified_here, 1);
+    assert_eq!(s.reported_upstream, 3);
     assert_eq!(s.try_first, 5);
     assert_eq!(s.unknown, 20);
     assert_eq!(s.blocked, 4);
     assert!(validate_matrix().is_empty(), "{:?}", validate_matrix());
 
-    // Only VLC is an OSS reported row; Steam/Cuphead/AoE2 are
-    // non-OSS references; Xcode is blocked, never reported.
+    // VLC GUI verified here 2026-12-30; Steam/Cuphead/AoE2 are
+    // non-OSS reported references; Xcode is blocked, never reported.
     let vlc = find_candidate("VLC").unwrap();
-    assert!(vlc.oss && vlc.status == Status::ReportedUpstream);
+    assert!(vlc.oss && vlc.status == Status::VerifiedHere && vlc.evidence == Evidence::TestedHere);
+    assert!(vlc.evidence_note.contains("VLC 3.0.24"));
+    assert!(vlc.evidence_note.contains("playback/audio not yet checked"));
     for id in ["steam", "cuphead", "age-of-empires-ii"] {
         let c = find_candidate(id).unwrap();
         assert!(!c.oss && c.status == Status::ReportedUpstream, "{id}");
@@ -179,11 +182,12 @@ fn redact_sensitive_covers_users_and_secrets() {
 fn matrix_json_and_sandbox_checks() {
     let json = matrix_json();
     assert!(json.contains("\"schema\":1"));
-    assert!(json.contains("\"reported_upstream\":4"));
+    assert!(json.contains("\"verified_here\":1"));
+    assert!(json.contains("\"reported_upstream\":3"));
     assert!(json.contains(DARLING_APPDB_URL));
     assert!(json.contains(DARLING_BLOG_DEC_2026_URL));
     assert!(json.contains("\"try_order\":[{\"id\":\"vlc\""));
-    // No row claims a proven run by us.
+    // Verified-here is scoped to the window; no blanket proven claim.
     assert!(!json.contains("proven"));
     assert!(!json.contains("\"status\":\"works\""));
 

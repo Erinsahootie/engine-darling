@@ -8,10 +8,12 @@
 //!
 //! Honesty rules, enforced by [`validate_matrix`] where checkable:
 //!
-//! * Nothing here is a proven run *by us*. `reported-upstream` means
-//!   Darling's own Dec 2026 reporting said it ran (Steam, VLC,
-//!   Cuphead, Age of Empires II — see [`DARLING_BLOG_DEC_2026_URL`]);
-//!   every other candidate is `unknown`/`try-first` = untested here.
+//! * `verified-here` means run by us on Joel's box (VLC 3.0.24
+//!   window, 2026-12-30; playback/audio not yet checked).
+//!   `reported-upstream` means Darling's own Dec 2026 reporting
+//!   said it ran (Steam, Cuphead, Age of Empires II — see
+//!   [`DARLING_BLOG_DEC_2026_URL`]); `unknown`/`try-first` rows
+//!   are untested here.
 //! * Xcode is `blocked` for this matrix: a welcome window was
 //!   reported with native macOS library-cache libraries on ARM64,
 //!   which is not a usable-GUI proof for this x86_64 engine on
@@ -84,6 +86,8 @@ pub enum Status {
     Unknown,
     /// Untested, but shape (toolkit/size/no account) says try early.
     TryFirst,
+    /// GUI verified by us on Joel's box; see evidence_note limits.
+    VerifiedHere,
     /// Reported running by Darling upstream (Dec 2026), not by us.
     ReportedUpstream,
     /// Structurally blocked for now; do not spend a try on it.
@@ -95,6 +99,7 @@ impl Status {
         match self {
             Status::Unknown => "unknown",
             Status::TryFirst => "try-first",
+            Status::VerifiedHere => "verified-here",
             Status::ReportedUpstream => "reported-upstream",
             Status::Blocked => "blocked",
         }
@@ -103,6 +108,7 @@ impl Status {
         match s.trim().to_ascii_lowercase().as_str() {
             "unknown" => Some(Status::Unknown),
             "try-first" | "try_first" => Some(Status::TryFirst),
+            "verified-here" | "verified_here" | "verified" => Some(Status::VerifiedHere),
             "reported-upstream" | "reported_upstream" | "reported" => {
                 Some(Status::ReportedUpstream)
             }
@@ -283,7 +289,7 @@ impl Candidate {
 use Complexity::{High, Low, Medium, VeryHigh};
 use Evidence::{KnownBlocker, ReportedDec2026, TestedHere, Untested};
 use RiskTag as R;
-use Status::{Blocked, ReportedUpstream, TryFirst, Unknown};
+use Status::{Blocked, ReportedUpstream, TryFirst, Unknown, VerifiedHere};
 
 const UNTESTED_NOTE: &str = "untested here; no upstream run cited for this row";
 const REPORTED_NOTE: &str =
@@ -295,12 +301,13 @@ const REPORTED_NOTE: &str =
 pub const CANDIDATES: &[Candidate] = &[
     Candidate {
         id: "vlc", name: "VLC", category: "media player", license: "GPL-2.0-or-later",
-        oss: true, status: ReportedUpstream, evidence: ReportedDec2026,
-        evidence_note: REPORTED_NOTE, project_url: "https://www.videolan.org/vlc/",
+        oss: true, status: VerifiedHere, evidence: TestedHere,
+        evidence_note: "verified here 2026-12-30 on Joel's Debian box: VLC 3.0.24 intel64 macOS .app under Darling nightly 20261228; GUI window, menus, playlist/library sidebar and transport controls rendered (screenshot); local-file playback/audio not yet checked",
+        project_url: "https://www.videolan.org/vlc/",
         risk_tags: &[R::AppKit, R::CoreAudio, R::OpenGl, R::SeparateArchDownloads],
         complexity: Medium, needs_account: false, needs_network: false,
-        rationale: "only OSS row with an upstream reported run; the calibration anchor",
-        first_check: "window opens and a local file plays with audio",
+        rationale: "first GUI verified here; the calibration anchor (also reported upstream Dec 2026)",
+        first_check: "local file plays with audio (window verified 2026-12-30)",
     },
     Candidate {
         id: "keepassxc", name: "KeePassXC", category: "password manager", license: "GPL-2.0-or-later",
@@ -631,6 +638,10 @@ pub fn validate_matrix() -> Vec<String> {
             problems.push(format!("{}: project_url is not https", c.id));
         }
         match c.status {
+            Status::VerifiedHere if c.evidence != TestedHere => problems.push(format!(
+                "{}: verified-here without tested-here evidence",
+                c.id
+            )),
             Status::ReportedUpstream if c.evidence != ReportedDec2026 => problems.push(format!(
                 "{}: reported-upstream without Dec 2026 evidence",
                 c.id
@@ -690,6 +701,7 @@ pub fn score_candidate(c: &Candidate) -> Score {
     let status_pts = match c.status {
         // +55 so the reported anchor outranks every untested row:
         // verify the host against a reported run before unknowns.
+        VerifiedHere => 65,
         ReportedUpstream => 55,
         TryFirst => 20,
         Unknown => 0,
@@ -761,6 +773,7 @@ pub struct MatrixSummary {
     pub total: usize,
     pub oss: usize,
     pub non_oss_reference: usize,
+    pub verified_here: usize,
     pub reported_upstream: usize,
     pub try_first: usize,
     pub unknown: usize,
@@ -773,6 +786,7 @@ pub fn summary() -> MatrixSummary {
         total: CANDIDATES.len(),
         oss: count(&|c| c.oss),
         non_oss_reference: count(&|c| !c.oss),
+        verified_here: count(&|c| c.status == VerifiedHere),
         reported_upstream: count(&|c| c.status == ReportedUpstream),
         try_first: count(&|c| c.status == TryFirst),
         unknown: count(&|c| c.status == Unknown),
@@ -783,8 +797,9 @@ pub fn summary() -> MatrixSummary {
 impl MatrixSummary {
     pub fn to_json(&self) -> String {
         format!(
-            "{{\"total\":{},\"oss\":{},\"non_oss_reference\":{},\"reported_upstream\":{},\"try_first\":{},\"unknown\":{},\"blocked\":{}}}",
-            self.total, self.oss, self.non_oss_reference, self.reported_upstream,
+            "{{\"total\":{},\"oss\":{},\"non_oss_reference\":{},\"verified_here\":{},\"reported_upstream\":{},\"try_first\":{},\"unknown\":{},\"blocked\":{}}}",
+            self.total, self.oss, self.non_oss_reference, self.verified_here,
+            self.reported_upstream,
             self.try_first, self.unknown, self.blocked
         )
     }
@@ -1447,7 +1462,7 @@ mod tests {
         assert_eq!(s.total, s.oss + s.non_oss_reference);
         assert_eq!(
             s.total,
-            s.reported_upstream + s.try_first + s.unknown + s.blocked
+            s.verified_here + s.reported_upstream + s.try_first + s.unknown + s.blocked
         );
     }
 
@@ -1458,7 +1473,7 @@ mod tests {
             .map(|c| c.id)
             .collect();
         ids.sort_unstable();
-        assert_eq!(ids, ["age-of-empires-ii", "cuphead", "steam", "vlc"]);
+        assert_eq!(ids, ["age-of-empires-ii", "cuphead", "steam"]);
         assert_eq!(find_candidate("xcode").unwrap().status, Blocked);
     }
 

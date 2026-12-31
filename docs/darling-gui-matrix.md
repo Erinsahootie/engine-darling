@@ -7,9 +7,12 @@ and use it. It changes no behaviour and promises no app runs.
 
 ## 1. Honesty rules (read first)
 
-- **Nothing here is a proven run by us.** `reported-upstream`
-  means Darling's own reporting said it ran; `unknown` and
-  `try-first` mean untested here, with no upstream run cited.
+- **`verified-here` = run by us on Joel's box**, scoped by the
+  evidence note. VLC 3.0.24 intel64 GUI window/menus/playlist
+  verified 2026-12-30 under Darling nightly 20261228
+  (screenshot); local-file playback/audio not yet checked.
+  `reported-upstream` means Darling's own reporting said it ran;
+  `unknown`/`try-first` mean untested here.
 - **Reported set (Dec 2026):** Darling's 2026-12-03 post reports
   Steam, VLC, Cuphead, and Age of Empires II running under
   Darling, with VLC/Cuphead entries in the AppDB. Of those, only
@@ -46,24 +49,25 @@ Upstream sources:
 
 | status | meaning |
 |---|---|
+| `verified-here` | GUI run by us on Joel's box; evidence note scopes what was checked |
 | `reported-upstream` | Darling reported it running (Dec 2026); not run/verified by us |
 | `try-first` | untested; shape (small, offline, bundled toolkit) says try early |
 | `unknown` | untested; no cited upstream run, no structural blocker known |
 | `blocked` | known structural blocker (driver/TCC/Apple services); don't spend a try |
 
-Evidence labels in code mirror this: `reported-dec-2026`,
-`untested`, `known-blocker`. `validate_matrix()` enforces that
+Evidence labels in code mirror this: `tested-here`,
+`reported-dec-2026`, `untested`, `known-blocker`. `validate_matrix()` enforces that
 status and evidence never disagree, that reported rows disclaim
 our verification, and that non-OSS rows are never `try-first`.
 
 ## 3. The matrix (33 rows: 29 OSS + 4 non-OSS references)
 
-Counts: 4 `reported-upstream` (1 OSS), 5 `try-first`,
+Counts: 1 `verified-here` (VLC), 3 `reported-upstream` (non-OSS), 5 `try-first`,
 20 `unknown`, 4 `blocked` (3 OSS + Xcode). KeePassXC 2.8.0 tested 2026-12-30: icon flash, segfault exit 139 direct + Universal.
 
 | app | OSS | status | risk tags | first check |
 |---|---|---|---|---|
-| VLC | yes | reported-upstream | appkit, coreaudio, opengl, separate-arch-downloads | window + local file plays with audio |
+| VLC | yes | verified-here (3.0.24 window, 2026-12-30) | appkit, coreaudio, opengl, separate-arch-downloads | local file plays with audio (window done) |
 | KeePassXC | yes | blocked (tested-here segfault 139, 2026-12-30) | qt, appkit, carbon, metal, separate-arch-downloads | window + throwaway database |
 | qBittorrent | yes | try-first | qt, separate-arch-downloads | window reaches idle, no torrent added |
 | Transmission | yes | try-first | appkit | window + preferences render |
@@ -110,15 +114,15 @@ so those tags are risk, not verdicts.
 ## 4. Try order (scoring)
 
 `score_candidate()` ranks *information per effort*, not success
-probability: base 50, status (`reported-upstream` +55 — the
-reported anchor outranks every untested row, so the host is
-verified against a reported run first —
+probability: base 50, status (`verified-here` +65,
+`reported-upstream` +55 — the verified anchor outranks every
+untested row —
 `try-first` +20, `unknown` 0, `blocked` −100), OSS +5 /
 non-OSS reference −15, complexity (low +15 … very-high −25),
 account −10, network −5, minus per-tag risk penalties. Every
 score carries human-readable `reasons`. `ranked_try_order()` is
-OSS-only with blocked excluded (27 rows; VLC first as the
-reported anchor, then the small offline try-first rows);
+OSS-only with blocked excluded (26 rows; VLC first as the
+verified anchor, then the small offline try-first rows);
 `ranked_all()` ranks all 33 for reporting. Ties break by name,
 so the order is deterministic.
 
