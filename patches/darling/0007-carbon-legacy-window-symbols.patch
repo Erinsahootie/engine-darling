@@ -1,0 +1,26 @@
+Subject: [universal] Carbon SizeWindow + GetWindowUserState safe defaults
+Status: experimental-verify-signatures
+Framework: Carbon
+Symbols: SizeWindow GetWindowUserState
+Source: darling#1664 SizeWindow Scratch; darling#5513 GetWindowUserState LifeLab
+Verify: symbols absent; signatures vs Carbon headers in tree; wire into Carbon sources; legacy app loads
+
+diff --git a/src/frameworks/Carbon/universal-carbon-legacy.c b/src/frameworks/Carbon/universal-carbon-legacy.c
+new file mode 100644
+index 0000000..0000000
+--- /dev/null
++++ b/src/frameworks/Carbon/universal-carbon-legacy.c
+@@ -0,0 +1,13 @@
++/* Universal batch stubs: legacy Carbon window symbols.
++ * SizeWindow (#1664): documented Carbon API resizes window;
++ * Darling has no Carbon window backing here, so no-op rather
++ * than fake success state. GetWindowUserState (#5513):
++ * returns user state flags; 0 = no state recorded.
++ * WIRING: Carbon CMakeLists sources. VERIFY signatures
++ * against in-tree Carbon headers before promoting.
++ */
++#include <stddef.h>
++void SizeWindow(void *window, short width, short height, unsigned char update)
++{ (void)window; (void)width; (void)height; (void)update; }
++unsigned int GetWindowUserState(void *window)
++{ (void)window; return 0; }

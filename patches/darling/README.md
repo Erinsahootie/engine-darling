@@ -71,3 +71,5 @@ of Universal, ready to upstream unchanged when Joel says go.
 - 0003-0005: KeePassXC Qt6 segfault candidates, analysis in
   `../../docs/keepassxc-qt6-crash.md`. Experimental, unwired,
   unbuilt; no dyld error was seen, so none is a proven cause.
+
+- `0006`-`0010` missing-symbols batch 2026-12-30 (Joel: one rebuild): AppKit/Carbon/CoreServices/MobileGestalt/WebKit, see `../../docs/missing-symbols-batch.md` incl. excluded symbols that cannot safely stub.

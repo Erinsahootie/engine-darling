@@ -7,3 +7,8 @@
 0003-carbon-tis-input-override.patch
 0004-metal-no-device-fallback.patch
 0005-appkit-nswindow-titlebar-selectors.patch
+0006-appkit-missing-classes-selectors.patch
+0007-carbon-legacy-window-symbols.patch
+0008-coreservices-characterbytetype.patch
+0009-mobilegestalt-copy-obj-accessors.patch
+0010-webkit-webpreferences-stub.patch

@@ -1,0 +1,61 @@
+Subject: [universal] AppKit NSStoryboardSegue + NSMenuItem/NSClipView/NSEvent selectors
+Status: experimental-verify-selectors-absent
+Framework: AppKit
+Symbols: NSStoryboardSegue -[NSMenuItem _setIsAlternateDespiteNonmatchingModifiers:] -[NSClipView _setCanAnimateScrolls:] -[NSEvent context]
+Source: darling#1020 NSStoryboardSegue; darling#4012 NSMenuItem; darling#4499 NSClipView; darling#5468 NSEvent context
+Verify: selectors/class absent in tree; wire into AppKit sources; storyboard segue creation still needs real impl, this only stops dyld abort
+
+diff --git a/src/frameworks/AppKit/universal-appkit-stubs.m b/src/frameworks/AppKit/universal-appkit-stubs.m
+new file mode 100644
+index 0000000..0000000
+--- /dev/null
++++ b/src/frameworks/AppKit/universal-appkit-stubs.m
+@@ -0,0 +1,48 @@
++/* Universal batch stubs: documented missing AppKit symbols.
++ * NSStoryboardSegue empty subclass stops dyld abort (#1020);
++ * real segue perform/prepare is NOT implemented - do not fake.
++ * Private selectors store/ignore flag; Darling menus/scroll
++ * do not implement alternate-swap or animated scroll (#4012/#4499).
++ * -[NSEvent context] returns nil graphics context (#5468);
++ * callers must handle nil, same as no current context.
++ * WIRING: add to AppKit CMakeLists sources. VERIFY absent first:
++ * category methods shadow real implementations if added upstream.
++ */
++#import <AppKit/AppKit.h>
++@interface NSStoryboardSegue : NSObject
++@property (nonatomic, copy) NSString *identifier;
++@property (nonatomic, strong) id sourceController;
++@property (nonatomic, strong) id destinationController;
+++ (instancetype)segueWithIdentifier:(NSString *)identifier
++    source:(id)source destination:(id)destination
++    performHandler:(void (^)(void))handler;
++- (void)perform;
++@end
++@implementation NSStoryboardSegue
+++ (instancetype)segueWithIdentifier:(NSString *)identifier
++    source:(id)source destination:(id)destination
++    performHandler:(void (^)(void))handler {
++    (void)handler;
++    NSStoryboardSegue *s = [[self alloc] init];
++    s.identifier = identifier;
++    s.sourceController = source;
++    s.destinationController = destination;
++    return s;
++}
++- (void)perform {}
++@end
++@interface NSMenuItem (UniversalStubs)
++@end
++@implementation NSMenuItem (UniversalStubs)
++- (void)_setIsAlternateDespiteNonmatchingModifiers:(BOOL)flag { (void)flag; }
++@end
++@interface NSClipView (UniversalStubs)
++@end
++@implementation NSClipView (UniversalStubs)
++- (void)_setCanAnimateScrolls:(BOOL)flag { (void)flag; }
++@end
++@interface NSEvent (UniversalStubs)
++@end
++@implementation NSEvent (UniversalStubs)
++- (NSGraphicsContext *)context { return nil; }
++@end

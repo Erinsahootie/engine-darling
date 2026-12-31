@@ -1,0 +1,27 @@
+Subject: [universal] libMobileGestalt copy_*_obj hardware accessors -> nil
+Status: experimental-verify-signatures
+Framework: libMobileGestalt
+Symbols: MobileGestalt_copy_hardwarePlatform_obj MobileGestalt_copy_marketingSOCNameString_obj MobileGestalt_copy_physicalHardwareNameString_obj
+Source: darling#4498 three accessors missing, trap stand-ins
+Verify: symbols absent; shape NSString* f(id) vs MobileGestalt.m family; wire into libMobileGestalt sources; never fake hardware identity
+
+diff --git a/src/libMobileGestalt/universal-mobilegestalt-copy-obj.m b/src/libMobileGestalt/universal-mobilegestalt-copy-obj.m
+new file mode 100644
+index 0000000..0000000
+--- /dev/null
++++ b/src/libMobileGestalt/universal-mobilegestalt-copy-obj.m
+@@ -0,0 +1,14 @@
++/* Universal batch stubs: MobileGestalt copy_*_obj (#4498).
++ * Returns nil = unknown, never invented hardware identity.
++ * Ownership: nil needs no release, safe under either
++ * convention in #4501. Host-derived real values later.
++ * WIRING: libMobileGestalt CMakeLists sources.
++ * VERIFY exact signature vs MobileGestalt.m family.
++ */
++#import <Foundation/Foundation.h>
++NSString *MobileGestalt_copy_hardwarePlatform_obj(id device)
++{ (void)device; return nil; }
++NSString *MobileGestalt_copy_marketingSOCNameString_obj(id device)
++{ (void)device; return nil; }
++NSString *MobileGestalt_copy_physicalHardwareNameString_obj(id device)
++{ (void)device; return nil; }

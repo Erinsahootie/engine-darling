@@ -1,0 +1,29 @@
+Subject: [universal] CoreServices CharacterByteType ASCII implementation
+Status: experimental-verify-values
+Framework: CoreServices
+Symbols: CharacterByteType
+Source: darling#5752 DeRez Symbol not found _CharacterByteType
+Verify: symbol absent; enum values vs TextCommon.h in tree; wire into CoreServices sources
+
+diff --git a/src/frameworks/CoreServices/universal-characterbytetype.c b/src/frameworks/CoreServices/universal-characterbytetype.c
+new file mode 100644
+index 0000000..0000000
+--- /dev/null
++++ b/src/frameworks/CoreServices/universal-characterbytetype.c
+@@ -0,0 +1,16 @@
++/* Universal batch stub: CharacterByteType (#5752).
++ * Documented: classifies byte in multibyte text:
++ * 0=single byte, 1=first byte, 2=trailing byte
++ * (smFirstByte/smLastByte family - VERIFY enum in tree).
++ * ASCII/UTF-8 lead bytes are single/first, continuation
++ * bytes 0x80-0xBF are trailing. Shift-JIS etc not handled.
++ * WIRING: CoreServices CMakeLists sources.
++ */
++short CharacterByteType(const void *text, long offset, short script)
++{
++    const unsigned char *p = (const unsigned char *)text;
++    (void)script;
++    if (!p || offset < 0) return 0;
++    if ((p[offset] & 0xC0) == 0x80) return 2;
++    return 0;
++}

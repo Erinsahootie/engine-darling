@@ -1,0 +1,27 @@
+Subject: [universal] WebKit WebPreferences class stub
+Status: experimental-verify-class-absent
+Framework: WebKit
+Symbols: WebPreferences
+Source: darling#895 Photoshop installer Symbol not found _OBJC_CLASS_$_WebPreferences
+Verify: class absent in WebKit stub build; wire into WebKit sources; preferences are inert defaults, no web engine faked
+
+diff --git a/src/frameworks/WebKit/universal-webpreferences.m b/src/frameworks/WebKit/universal-webpreferences.m
+new file mode 100644
+index 0000000..0000000
+--- /dev/null
++++ b/src/frameworks/WebKit/universal-webpreferences.m
+@@ -0,0 +1,14 @@
++/* Universal batch stub: WebPreferences (#895).
++ * Inert NSObject subclass stops dyld abort for installers
++ * that only link/check it. No preferences storage, no web
++ * engine behaviour faked. Real WebKit component supersedes.
++ * WIRING: WebKit CMakeLists sources. VERIFY absent first.
++ */
++#import <Foundation/Foundation.h>
++@interface WebPreferences : NSObject
+++ (WebPreferences *)standardPreferences;
++@end
++@implementation WebPreferences
+++ (WebPreferences *)standardPreferences
++{ return [[self alloc] init]; }
++@end
