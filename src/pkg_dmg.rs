@@ -1197,6 +1197,7 @@ pub fn extraction_plan(inspection: &Inspection, source: &Path, dest_dir: &Path) 
             "classify the result with classify_install_plan; scripts are never auto-run"
                 .to_string(),
             "re-plan the inner .app/Mach-O through the bundle/Darling path".to_string(),
+            "verify no in-bundle symlinks were dropped by the extractor (7z 'dangerous link' loss broke Audacity QML); recreate in-bundle links only, never escaping ones".to_string(),
         ],
         blockers: inspection.blockers.clone(),
         never_execute_in_library: true,
@@ -1299,6 +1300,7 @@ pub fn extraction_plan(inspection: &Inspection, source: &Path, dest_dir: &Path) 
                 &[
                     "handles many UDIF compression types and HFS+; APFS support varies by build",
                     "symlinks in the image must still pass validate_entries",
+                    "WARNING (Audacity 4.0.2, 2026-12-30): 7z drops in-bundle symlinks it calls 'dangerous link' (QML plugin links, framework soname links), breaking Qt apps at QML load; extraction must preserve or recreate every in-bundle symlink and verify none were dropped before launching",
                 ],
             ));
             plan.candidates.push(candidate(

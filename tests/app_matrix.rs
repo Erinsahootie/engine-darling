@@ -16,8 +16,9 @@ fn counts_and_honest_labels() {
     assert_eq!(s.oss, 29);
     assert_eq!(s.non_oss_reference, 4);
     assert_eq!(s.verified_here, 2);
+    assert_eq!(s.partial, 1);
     assert_eq!(s.reported_upstream, 3);
-    assert_eq!(s.try_first, 4);
+    assert_eq!(s.try_first, 3);
     assert_eq!(s.unknown, 20);
     assert_eq!(s.blocked, 4);
     assert!(validate_matrix().is_empty(), "{:?}", validate_matrix());
@@ -28,6 +29,11 @@ fn counts_and_honest_labels() {
     assert!(vlc.oss && vlc.status == Status::VerifiedHere && vlc.evidence == Evidence::TestedHere);
     assert!(vlc.evidence_note.contains("VLC 3.0.24"));
     assert!(vlc.evidence_note.contains("playback/audio not yet checked"));
+    let aud = find_candidate("audacity").unwrap();
+    assert!(aud.status == Status::Partial && aud.evidence == Evidence::TestedHere);
+    assert!(aud.evidence_note.contains("Audacity 4.0.2"));
+    assert!(aud.evidence_note.contains("splash"));
+    assert!(aud.first_check.contains("symlinks"));
     for id in ["steam", "cuphead", "age-of-empires-ii"] {
         let c = find_candidate(id).unwrap();
         assert!(!c.oss && c.status == Status::ReportedUpstream, "{id}");
@@ -185,6 +191,7 @@ fn matrix_json_and_sandbox_checks() {
     let json = matrix_json();
     assert!(json.contains("\"schema\":1"));
     assert!(json.contains("\"verified_here\":2"));
+    assert!(json.contains("\"partial\":1"));
     assert!(json.contains("\"reported_upstream\":3"));
     assert!(json.contains(DARLING_APPDB_URL));
     assert!(json.contains(DARLING_BLOG_DEC_2026_URL));
@@ -214,6 +221,7 @@ fn docs_table_covers_every_candidate() {
     }
     assert_eq!(oss_candidates().len(), 29);
     assert_eq!(Status::parse("try-first"), Some(Status::TryFirst));
+    assert_eq!(Status::parse("partial"), Some(Status::Partial));
     for url in [
         DARLING_REPO_URL,
         DARLING_DOCS_URL,

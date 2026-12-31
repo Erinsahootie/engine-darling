@@ -14,6 +14,13 @@ and use it. It changes no behaviour and promises no app runs.
   Transmission 4.1.5 window verified same day on Joel's screen
   (missing arrow.up/arrow.down SF Symbol images); preferences
   and torrent transfer not yet checked.
+  `partial` = tested here, part-way only: Audacity 4.0.2 x86_64
+  (Qt/QML v4) reached loading splash + window top bar only on
+  2026-12-30, main window not reached. 7z dmg extraction dropped
+  'dangerous link' in-bundle symlinks (QML plugin links, framework
+  soname links), so QtQuick.Controls failed to load first run;
+  recreating some QML links got the splash. Fix dmg extraction to
+  preserve/recreate all in-bundle symlinks before re-judging.
   `reported-upstream` means Darling's own reporting said it ran;
   `unknown`/`try-first` mean untested here.
 - **Reported set (Dec 2026):** Darling's 2026-12-03 post reports
@@ -53,6 +60,7 @@ Upstream sources:
 | status | meaning |
 |---|---|
 | `verified-here` | GUI run by us on Joel's box; evidence note scopes what was checked |
+| `partial` | tested here, part-way only (splash/no main window); not usable yet |
 | `reported-upstream` | Darling reported it running (Dec 2026); not run/verified by us |
 | `try-first` | untested; shape (small, offline, bundled toolkit) says try early |
 | `unknown` | untested; no cited upstream run, no structural blocker known |
@@ -65,7 +73,7 @@ our verification, and that non-OSS rows are never `try-first`.
 
 ## 3. The matrix (33 rows: 29 OSS + 4 non-OSS references)
 
-Counts: 2 `verified-here` (VLC, Transmission), 3 `reported-upstream` (non-OSS), 4 `try-first`,
+Counts: 2 `verified-here` (VLC, Transmission), 1 `partial` (Audacity splash-only), 3 `reported-upstream` (non-OSS), 3 `try-first`,
 20 `unknown`, 4 `blocked` (3 OSS + Xcode). KeePassXC 2.8.0 tested 2026-12-30: icon flash, segfault exit 139 direct + Universal; cocoa/macstyle plugins load, OpenGL/cocoa/Fusion forcing no help; backtrace blocked (gdb setuid, lldb xcrun shim) — wire 0003 + rebuild Darling next.
 
 | app | OSS | status | risk tags | first check |
@@ -75,7 +83,7 @@ Counts: 2 `verified-here` (VLC, Transmission), 3 `reported-upstream` (non-OSS), 
 | qBittorrent | yes | try-first | qt, separate-arch-downloads | window reaches idle, no torrent added |
 | Transmission | yes | verified-here (4.1.5 window, 2026-12-30; arrow.up/down SF Symbol images missing) | appkit | preferences pane; local .torrent add (window done) |
 | HandBrake | yes | try-first | appkit, sparkle-updater | window + short file scans as source |
-| Audacity | yes | try-first | wxwidgets, coreaudio | window + WAV import before record/playback |
+| Audacity | yes | partial (4.0.2 splash/top bar only, 2026-12-30; 7z dropped QML/framework symlinks) | qt, coreaudio, separate-arch-downloads | re-extract dmg preserving/recreating ALL in-bundle symlinks, then main window + WAV import |
 | calibre | yes | try-first | qt, webkit | library window on empty library |
 | MuseScore | yes | unknown | qt, coreaudio | home/score window without audio |
 | Inkscape | yes | unknown | gtk | canvas + one rectangle saved |
@@ -120,7 +128,7 @@ so those tags are risk, not verdicts.
 probability: base 50, status (`verified-here` +65,
 `reported-upstream` +55 — the verified anchor outranks every
 untested row —
-`try-first` +20, `unknown` 0, `blocked` −100), OSS +5 /
+`partial` +40, `try-first` +20, `unknown` 0, `blocked` −100), OSS +5 /
 non-OSS reference −15, complexity (low +15 … very-high −25),
 account −10, network −5, minus per-tag risk penalties. Every
 score carries human-readable `reasons`. `ranked_try_order()` is

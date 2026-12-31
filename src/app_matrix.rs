@@ -10,6 +10,8 @@
 //!
 //! * `verified-here` means run by us on Joel's box (VLC 3.0.24
 //!   window, 2026-12-30; playback/audio not yet checked).
+//!   `partial` means tested here but only part-way (Audacity 4.0.2
+//!   splash/top bar only, 2026-12-30; main window not reached).
 //!   `reported-upstream` means Darling's own Dec 2026 reporting
 //!   said it ran (Steam, Cuphead, Age of Empires II — see
 //!   [`DARLING_BLOG_DEC_2026_URL`]); `unknown`/`try-first` rows
@@ -88,6 +90,8 @@ pub enum Status {
     TryFirst,
     /// GUI verified by us on Joel's box; see evidence_note limits.
     VerifiedHere,
+    /// Tested here, got part-way only (e.g. splash, no main window).
+    Partial,
     /// Reported running by Darling upstream (Dec 2026), not by us.
     ReportedUpstream,
     /// Structurally blocked for now; do not spend a try on it.
@@ -100,6 +104,7 @@ impl Status {
             Status::Unknown => "unknown",
             Status::TryFirst => "try-first",
             Status::VerifiedHere => "verified-here",
+            Status::Partial => "partial",
             Status::ReportedUpstream => "reported-upstream",
             Status::Blocked => "blocked",
         }
@@ -109,6 +114,7 @@ impl Status {
             "unknown" => Some(Status::Unknown),
             "try-first" | "try_first" => Some(Status::TryFirst),
             "verified-here" | "verified_here" | "verified" => Some(Status::VerifiedHere),
+            "partial" => Some(Status::Partial),
             "reported-upstream" | "reported_upstream" | "reported" => {
                 Some(Status::ReportedUpstream)
             }
@@ -289,7 +295,7 @@ impl Candidate {
 use Complexity::{High, Low, Medium, VeryHigh};
 use Evidence::{KnownBlocker, ReportedDec2026, TestedHere, Untested};
 use RiskTag as R;
-use Status::{Blocked, ReportedUpstream, TryFirst, Unknown, VerifiedHere};
+use Status::{Blocked, Partial, ReportedUpstream, TryFirst, Unknown, VerifiedHere};
 
 const UNTESTED_NOTE: &str = "untested here; no upstream run cited for this row";
 const REPORTED_NOTE: &str =
@@ -349,12 +355,13 @@ pub const CANDIDATES: &[Candidate] = &[
     },
     Candidate {
         id: "audacity", name: "Audacity", category: "audio editor", license: "GPL-3.0-or-later",
-        oss: true, status: TryFirst, evidence: Untested, evidence_note: UNTESTED_NOTE,
+        oss: true, status: Partial, evidence: TestedHere,
+        evidence_note: "partial here 2026-12-30 on Joel's Debian box: Audacity 4.0.2 x86_64 .app (Qt/QML in v4, not wxWidgets) under Darling nightly 20261228; 7z dmg extraction dropped 'dangerous link' symlinks (QML plugin links under Contents/Resources/qml and framework soname links), first run failed to load main QML (QtQuick.Controls plugin qtquickcontrols2plugin not found, failed to map to memory); after manually recreating some QML links only the loading splash and window top bar appeared, main window not reached within timeout; ffmpeg libavformat dylibs not found (non-fatal probing), graphics api vulkan on cocoa; not verified usable",
         project_url: "https://www.audacityteam.org/",
-        risk_tags: &[R::WxWidgets, R::CoreAudio],
+        risk_tags: &[R::Qt, R::CoreAudio, R::SeparateArchDownloads],
         complexity: Medium, needs_account: false, needs_network: false,
-        rationale: "wxWidgets surface plus CoreAudio: separates UI from audio gaps",
-        first_check: "window opens; import a WAV before testing record/playback",
+        rationale: "Qt/QML surface plus CoreAudio; splash-only so far, and the dmg extraction symlink loss must be fixed before the result says anything clean about Darling",
+        first_check: "re-extract dmg preserving/recreating ALL in-bundle symlinks (QML + framework soname links; 7z drops them), then main window + WAV import before record/playback",
     },
     Candidate {
         id: "calibre", name: "calibre", category: "e-book manager", license: "GPL-3.0-or-later",
@@ -643,6 +650,9 @@ pub fn validate_matrix() -> Vec<String> {
                 "{}: verified-here without tested-here evidence",
                 c.id
             )),
+            Status::Partial if c.evidence != TestedHere => {
+                problems.push(format!("{}: partial without tested-here evidence", c.id))
+            }
             Status::ReportedUpstream if c.evidence != ReportedDec2026 => problems.push(format!(
                 "{}: reported-upstream without Dec 2026 evidence",
                 c.id
@@ -665,7 +675,7 @@ pub fn validate_matrix() -> Vec<String> {
         if c.oss && c.license.contains("proprietary") {
             problems.push(format!("{}: oss row with proprietary licence", c.id));
         }
-        if !c.oss && c.status == TryFirst {
+        if !c.oss && matches!(c.status, TryFirst | Partial) {
             problems.push(format!("{}: non-OSS row must not be try-first", c.id));
         }
     }
@@ -704,6 +714,7 @@ pub fn score_candidate(c: &Candidate) -> Score {
         // verify the host against a reported run before unknowns.
         VerifiedHere => 65,
         ReportedUpstream => 55,
+        Partial => 40,
         TryFirst => 20,
         Unknown => 0,
         Blocked => -100,
@@ -775,6 +786,7 @@ pub struct MatrixSummary {
     pub oss: usize,
     pub non_oss_reference: usize,
     pub verified_here: usize,
+    pub partial: usize,
     pub reported_upstream: usize,
     pub try_first: usize,
     pub unknown: usize,
@@ -788,6 +800,7 @@ pub fn summary() -> MatrixSummary {
         oss: count(&|c| c.oss),
         non_oss_reference: count(&|c| !c.oss),
         verified_here: count(&|c| c.status == VerifiedHere),
+        partial: count(&|c| c.status == Partial),
         reported_upstream: count(&|c| c.status == ReportedUpstream),
         try_first: count(&|c| c.status == TryFirst),
         unknown: count(&|c| c.status == Unknown),
@@ -798,8 +811,8 @@ pub fn summary() -> MatrixSummary {
 impl MatrixSummary {
     pub fn to_json(&self) -> String {
         format!(
-            "{{\"total\":{},\"oss\":{},\"non_oss_reference\":{},\"verified_here\":{},\"reported_upstream\":{},\"try_first\":{},\"unknown\":{},\"blocked\":{}}}",
-            self.total, self.oss, self.non_oss_reference, self.verified_here,
+            "{{\"total\":{},\"oss\":{},\"non_oss_reference\":{},\"verified_here\":{},\"partial\":{},\"reported_upstream\":{},\"try_first\":{},\"unknown\":{},\"blocked\":{}}}",
+            self.total, self.oss, self.non_oss_reference, self.verified_here, self.partial,
             self.reported_upstream,
             self.try_first, self.unknown, self.blocked
         )
@@ -1463,7 +1476,7 @@ mod tests {
         assert_eq!(s.total, s.oss + s.non_oss_reference);
         assert_eq!(
             s.total,
-            s.verified_here + s.reported_upstream + s.try_first + s.unknown + s.blocked
+            s.verified_here + s.partial + s.reported_upstream + s.try_first + s.unknown + s.blocked
         );
     }
 
