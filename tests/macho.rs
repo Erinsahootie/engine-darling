@@ -139,7 +139,7 @@ fn fake_exe(dir: &std::path::Path, name: &str) -> PathBuf {
     fake
 }
 
-/// Regression (Joel's box, 2026-12-29): Darling installed at
+/// Regression (the reference system, 2026-12-29): Darling installed at
 /// /opt/darling/bin/darling, PATH-only probe returned nulls.
 /// The fallback dirs must find launcher + shell with an empty PATH.
 #[test]

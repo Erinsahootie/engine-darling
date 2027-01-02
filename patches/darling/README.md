@@ -1,12 +1,12 @@
 # Universal local Darling patchset
 
-Joel, 2026-12-30: *"Not worried about upstreaming just yet so have a
+Direction (2026-12-30): *"Not worried about upstreaming just yet so have a
 way to add those patches to darling without upstream."*
 
 So: no fork, no upstream PRs yet. Missing-API fixes for Darling live
 here as an ordered patch series against a Darling checkout, applied
 locally when we build Darling for Universal. When a patch proves out
-on Joel's box, upstreaming it later is just sending that one file.
+on the reference system, upstreaming it later is just sending that one file.
 
 ## Layout
 
@@ -39,11 +39,11 @@ scripts/apply-darling-patches.sh --all    ~/darling   # + experimental
 scripts/apply-darling-patches.sh --reverse ~/darling
 ```
 
-Base: Darling nightly 20261228, commit `589edfaa27` (Joel's box).
+Base: Darling nightly 20261228, commit `589edfaa27` (the reference system).
 First batch is additive new files only, so it applies to any tree;
 stub sources still need one wiring line in their framework's
 `CMakeLists.txt` (named in each patch header) before they compile
-into Darling. That wiring + build + app proof happens on Joel's box,
+into Darling. That wiring + build + app proof happens on the reference system,
 then the patch header flips to `ready` with the proof noted.
 
 ## Adding a patch
@@ -57,7 +57,7 @@ then the patch header flips to `ready` with the proof noted.
 4. Verify, wire, build, prove with the app that needed it, promote.
 
 Darling is GPL-3.0; these patches are GPL-3.0-or-later like the rest
-of Universal, ready to upstream unchanged when Joel says go.
+of Universal, ready to upstream unchanged when the maintainers say go.
 
 ## Current series
 
@@ -72,4 +72,4 @@ of Universal, ready to upstream unchanged when Joel says go.
   `../../docs/keepassxc-qt6-crash.md`. Experimental, unwired,
   unbuilt; no dyld error was seen, so none is a proven cause.
 
-- `0006`-`0010` missing-symbols batch 2026-12-30 (Joel: one rebuild): AppKit/Carbon/CoreServices/MobileGestalt/WebKit, see `../../docs/missing-symbols-batch.md` incl. excluded symbols that cannot safely stub.
+- `0006`-`0010` missing-symbols batch 2026-12-30 (one rebuild): AppKit/Carbon/CoreServices/MobileGestalt/WebKit, see `../../docs/missing-symbols-batch.md` incl. excluded symbols that cannot safely stub.

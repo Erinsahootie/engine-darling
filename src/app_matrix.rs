@@ -8,7 +8,7 @@
 //!
 //! Honesty rules, enforced by [`validate_matrix`] where checkable:
 //!
-//! * `verified-here` means run by us on Joel's box (VLC 3.0.24
+//! * `verified-here` means run by us on the reference system (VLC 3.0.24
 //!   window, 2026-12-30; playback/audio not yet checked).
 //!   `partial` means tested here but only part-way (Audacity 4.0.2
 //!   splash/top bar only, 2026-12-30; main window not reached).
@@ -66,7 +66,7 @@ pub enum Evidence {
     Untested,
     /// A known structural blocker (driver/TCC/Apple services/…).
     KnownBlocker,
-    /// Run by us on Joel's box; see evidence_note.
+    /// Run by us on the reference system; see evidence_note.
     TestedHere,
 }
 
@@ -88,7 +88,7 @@ pub enum Status {
     Unknown,
     /// Untested, but shape (toolkit/size/no account) says try early.
     TryFirst,
-    /// GUI verified by us on Joel's box; see evidence_note limits.
+    /// GUI verified by us on the reference system; see evidence_note limits.
     VerifiedHere,
     /// Tested here, got part-way only (e.g. splash, no main window).
     Partial,
@@ -308,7 +308,7 @@ pub const CANDIDATES: &[Candidate] = &[
     Candidate {
         id: "vlc", name: "VLC", category: "media player", license: "GPL-2.0-or-later",
         oss: true, status: VerifiedHere, evidence: TestedHere,
-        evidence_note: "verified here 2026-12-30 on Joel's Debian box: VLC 3.0.24 intel64 macOS .app under Darling nightly 20261228; GUI window, menus, playlist/library sidebar and transport controls rendered (screenshot); local-file playback/audio not yet checked",
+        evidence_note: "verified here 2026-12-30 on the reference Debian system: VLC 3.0.24 intel64 macOS .app under Darling nightly 20261228; GUI window, menus, playlist/library sidebar and transport controls rendered (screenshot); local-file playback/audio not yet checked",
         project_url: "https://www.videolan.org/vlc/",
         risk_tags: &[R::AppKit, R::CoreAudio, R::OpenGl, R::SeparateArchDownloads],
         complexity: Medium, needs_account: false, needs_network: false,
@@ -318,7 +318,7 @@ pub const CANDIDATES: &[Candidate] = &[
     Candidate {
         id: "keepassxc", name: "KeePassXC", category: "password manager", license: "GPL-2.0-or-later",
         oss: true, status: Blocked, evidence: TestedHere,
-        evidence_note: "tested here 2026-12-30 on Joel's Debian box: KeePassXC 2.8.0 x86_64 .app, Darling nightly 20261228; dock icon flashed then segfault exit 139, direct darling shell and Universal plan --execute identical, no dyld error; QT_DEBUG_PLUGINS rerun: libqcocoa + libqmacstyle load, then 139 even with QSG_RHI_BACKEND=opengl QT_OPENGL=software, QT_QPA_PLATFORM=cocoa, and -style Fusion; backtrace blocked: host gdb strips Darling setuid, Darling lldb is broken xcrun shim ignoring DEVELOPER_DIR, coredumpctl core none",
+        evidence_note: "tested here 2026-12-30 on the reference Debian system: KeePassXC 2.8.0 x86_64 .app, Darling nightly 20261228; dock icon flashed then segfault exit 139, direct darling shell and Universal plan --execute identical, no dyld error; QT_DEBUG_PLUGINS rerun: libqcocoa + libqmacstyle load, then 139 even with QSG_RHI_BACKEND=opengl QT_OPENGL=software, QT_QPA_PLATFORM=cocoa, and -style Fusion; backtrace blocked: host gdb strips Darling setuid, Darling lldb is broken xcrun shim ignoring DEVELOPER_DIR, coredumpctl core none",
         project_url: "https://keepassxc.org/",
         risk_tags: &[R::Qt, R::AppKit, R::Carbon, R::Metal, R::SeparateArchDownloads],
         complexity: Low, needs_account: false, needs_network: false,
@@ -337,7 +337,7 @@ pub const CANDIDATES: &[Candidate] = &[
     Candidate {
         id: "transmission", name: "Transmission", category: "file sharing", license: "GPL-2.0-or-later",
         oss: true, status: VerifiedHere, evidence: TestedHere,
-        evidence_note: "verified here 2026-12-30 on Joel's Debian box: Transmission 4.1.5 universal .app under Darling nightly 20261228; GUI window seen on Joel's screen; console warnings 'Could not find image named arrow.up/arrow.down' (SF Symbols missing, cosmetic); preferences/torrent transfer not yet checked",
+        evidence_note: "verified here 2026-12-30 on the reference Debian system: Transmission 4.1.5 universal .app under Darling nightly 20261228; GUI window seen on the reference display; console warnings 'Could not find image named arrow.up/arrow.down' (SF Symbols missing, cosmetic); preferences/torrent transfer not yet checked",
         project_url: "https://transmissionbt.com/",
         risk_tags: &[R::AppKit],
         complexity: Low, needs_account: false, needs_network: true,
@@ -356,7 +356,7 @@ pub const CANDIDATES: &[Candidate] = &[
     Candidate {
         id: "audacity", name: "Audacity", category: "audio editor", license: "GPL-3.0-or-later",
         oss: true, status: Partial, evidence: TestedHere,
-        evidence_note: "partial here 2026-12-30 on Joel's Debian box: Audacity 4.0.2 x86_64 .app (Qt/QML in v4, not wxWidgets) under Darling nightly 20261228; 7z dmg extraction dropped 'dangerous link' symlinks (QML plugin links under Contents/Resources/qml and framework soname links), first run failed to load main QML (QtQuick.Controls plugin qtquickcontrols2plugin not found, failed to map to memory); after manually recreating some QML links only the loading splash and window top bar appeared, main window not reached within timeout; ffmpeg libavformat dylibs not found (non-fatal probing), graphics api vulkan on cocoa; not verified usable",
+        evidence_note: "partial here 2026-12-30 on the reference Debian system: Audacity 4.0.2 x86_64 .app (Qt/QML in v4, not wxWidgets) under Darling nightly 20261228; 7z dmg extraction dropped 'dangerous link' symlinks (QML plugin links under Contents/Resources/qml and framework soname links), first run failed to load main QML (QtQuick.Controls plugin qtquickcontrols2plugin not found, failed to map to memory); after manually recreating some QML links only the loading splash and window top bar appeared, main window not reached within timeout; ffmpeg libavformat dylibs not found (non-fatal probing), graphics api vulkan on cocoa; not verified usable",
         project_url: "https://www.audacityteam.org/",
         risk_tags: &[R::Qt, R::CoreAudio, R::SeparateArchDownloads],
         complexity: Medium, needs_account: false, needs_network: false,

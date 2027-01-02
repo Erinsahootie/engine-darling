@@ -17,6 +17,8 @@
 //! is missing — on-box proof, 2026-12-28), then spawns the planned
 //! argv with the allowlisted environment (failing gracefully, and
 //! creating nothing, if Darling is absent).
+//! Headless engine: probe/plan JSON is surfaced by the launcher
+//! and GUI; this crate draws no UI.
 
 use engine_darling::app_matrix::{draft_upstream_issue, find_candidate, matrix_json, parse_record};
 use engine_darling::bundle::{plan_path, BundleKind, PlanStatus};
@@ -48,6 +50,7 @@ fn read_macho(path: &PathBuf) -> Result<MachO, String> {
     parse_prefix(&buf, file_len).map_err(|e| e.to_string())
 }
 
+/// Print usage to stderr and return the usage exit code.
 fn usage() -> ExitCode {
     eprintln!(
         "usage:\n  engine-darling probe\n  engine-darling inspect <mach-o-file>\n  engine-darling gui-check <mach-o|.app|.pkg|.dmg>\n  engine-darling host-check [--bundled <dir>]\n  engine-darling diag < stderr.txt\n  engine-darling pkg-dmg <file.pkg|.mpkg|.dmg> [extract-dest]\n  engine-darling bundled-verify <dir> <manifest>\n  engine-darling matrix\n  engine-darling upstream-draft < record.txt\n  \
@@ -75,6 +78,7 @@ fn hash_file(path: &PathBuf) -> Result<String, String> {
     Ok(hasher.finish_hex())
 }
 
+/// Read and parse the Mach-O descriptor for a path.
 fn read_descriptor(path: &PathBuf) -> Result<Descriptor, String> {
     let mut f = std::fs::File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
     let file_len = f.metadata().map_err(|e| e.to_string())?.len();
@@ -86,6 +90,7 @@ fn read_descriptor(path: &PathBuf) -> Result<Descriptor, String> {
     descriptor_prefix(&buf, file_len).map_err(|e| e.to_string())
 }
 
+/// CLI entry point: parse arguments, dispatch, set the exit code. Headless; output is consumed by the launcher and GUI.
 fn main() -> ExitCode {
     let argv: Vec<String> = std::env::args().skip(1).collect();
     match argv.first().map(String::as_str) {
@@ -137,6 +142,7 @@ fn main() -> ExitCode {
     }
 }
 
+/// Run `gui-check`: report GUI-compatibility detection for the UI.
 fn gui_check(path: &std::path::Path) -> ExitCode {
     let bp = plan_path(path);
     let exe = bp.executable.clone().unwrap_or_else(|| path.to_path_buf());
@@ -185,6 +191,7 @@ fn gui_check(path: &std::path::Path) -> ExitCode {
     }
 }
 
+/// Run `host-check`: report host-library detection for the UI.
 fn host_check(args: &[String]) -> ExitCode {
     let mut bundled: Option<PathBuf> =
         std::env::var_os("UNIVERSAL_DARLING_BUNDLED_LIBS").map(PathBuf::from);
@@ -216,6 +223,7 @@ fn host_check(args: &[String]) -> ExitCode {
     }
 }
 
+/// Run `diag`: print diagnostics for support reports.
 fn diag_cmd() -> ExitCode {
     let mut text = String::new();
     let _ = std::io::stdin()
@@ -225,6 +233,7 @@ fn diag_cmd() -> ExitCode {
     ExitCode::SUCCESS
 }
 
+/// Run `plan`: build (and only on explicit flags, execute) the launch plan.
 fn plan(args: &[String]) -> ExitCode {
     let mut prefix: Option<PathBuf> = None;
     let mut execute = false;
@@ -424,6 +433,7 @@ fn plan(args: &[String]) -> ExitCode {
     }
 }
 
+/// Run the `.dmg` package command.
 fn pkg_dmg_cmd(path: &std::path::Path, dest: Option<PathBuf>) -> ExitCode {
     match inspect_path(path) {
         Ok(i) => {
@@ -441,6 +451,7 @@ fn pkg_dmg_cmd(path: &std::path::Path, dest: Option<PathBuf>) -> ExitCode {
         }
     }
 }
+/// Run bundled-library verification against its manifest.
 fn bundled_verify(dir: &std::path::Path, manifest_path: &std::path::Path) -> ExitCode {
     let text = match std::fs::read_to_string(manifest_path) {
         Ok(t) => t,
@@ -471,6 +482,7 @@ fn bundled_verify(dir: &std::path::Path, manifest_path: &std::path::Path) -> Exi
         }
     }
 }
+/// Print the upstream patch-submission draft.
 fn upstream_draft() -> ExitCode {
     let mut text = String::new();
     let _ = std::io::stdin().take(1024 * 1024).read_to_string(&mut text);

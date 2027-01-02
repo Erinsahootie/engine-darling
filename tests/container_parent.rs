@@ -24,7 +24,7 @@ fn temp_root(name: &str) -> PathBuf {
 #[test]
 fn creates_missing_parent_chain_but_not_prefix() {
     let root = temp_root("chain");
-    // Exactly the Joel-box shape: nothing under home exists yet.
+    // Exactly the reference-system shape: nothing under home exists yet.
     let prefix = root
         .join("home")
         .join(".universal")

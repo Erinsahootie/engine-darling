@@ -30,14 +30,14 @@ Std-only Rust, no dependencies. GPL-3.0-or-later (see `LICENSE`).
   (`/opt/darling/bin`, `/usr/local/bin`, `/usr/bin`, `/bin`,
   `/opt/local/bin`, `$HOME/.local/bin`). Darling's packages install
   under `/opt/darling/bin`, which is not reliably on the probe
-  process's `PATH` (Joel's box, 2026-12-29: `command -v darling`
+  process's `PATH` (the reference system, 2026-12-29: `command -v darling`
   found `/opt/darling/bin/darling` while a PATH-only probe returned
   nulls). Absence is graceful — plans still build, marked
   `"runnable":false`. (`darling shell` is a subcommand of the launcher.)
   `UNIVERSAL_DARLING_DIRS` (colon list, empty = PATH only) replaces
   the known-location fallback. `--execute` also refuses up front
   when `$DPREFIX/.darlingserver.sock` would exceed the 107-byte
-  `sun_path` limit — use a shorter `--prefix` (Joel's box,
+  `sun_path` limit — use a shorter `--prefix` (the reference system,
   2026-12-30: 119-byte socket path, darlingserver died mid-setup).
   The default container auto-shortens to `$HOME/.u/d/<app>-<hash>`
   when the standard layout would bust the limit.
@@ -68,7 +68,7 @@ Std-only Rust, no dependencies. GPL-3.0-or-later (see `LICENSE`).
   capabilities and happens before any parent creation or spawn;
   with it, acceptance is allow-once, not remembered.
   `--accept-guardian-ask` without `--execute` is a usage error.
-  This does not decide the Guardian defaults (Erin confirmation
+  This does not decide the Guardian defaults (maintainer confirmation
   still open). On `--execute --accept-guardian-ask` the engine
   first creates the
   container's **parent** directory
@@ -152,7 +152,7 @@ cargo test
   is ours: Darling cannot create the prefix when its parent
   directory is missing, so `--execute` creates the parent first
   (see proof note); a dry run creates nothing.
-- **On-box proof (Joel's box, 2026-12-28)**: `plan --execute` on a
+- **On-box proof (the reference system, 2026-12-28)**: `plan --execute` on a
   Mach-O `echo` first failed — Darling could not create
   `~/.universal/containers/darling/echo-<hash>` because
   `~/.universal/containers/darling/` did not exist. Creating that
@@ -179,7 +179,7 @@ cargo test
   (missing library/symbol/framework, AppKit/Swift-overlay/Metal/
   WebKit, redacted) for upstream reports; `diag` runs that parser on
   stdin. See `docs/darling-gui-compat.md`. No separate repo: this all
-  fits engine-darling. GUI proof on Joel's box still owed — sandbox
+  fits engine-darling. GUI proof on the reference system still owed — sandbox
   has no Darling.
 - **GUI compat round 2 (2026-12-30)**: bundled-libs packaging
   (`scripts/package-bundled-libs.sh`, dry-run default, `dpkg-deb -x`
@@ -196,3 +196,12 @@ cargo test
   proof still owed.
 - **Not yet**: `.pkg` install execution, `.dmg` mounting, `darling exec`
   direct mode, prefix lifecycle (`darling shutdown`/`status`).
+
+## Documentation
+
+- Project documentation: see the `docs/` directory.
+- [Style guide](docs/STYLE.md) — design, documentation, and code style for this project family.
+
+## Licence
+
+GPL-3.0-or-later. See [LICENSE](LICENSE).

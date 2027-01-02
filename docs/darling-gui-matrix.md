@@ -7,11 +7,11 @@ and use it. It changes no behaviour and promises no app runs.
 
 ## 1. Honesty rules (read first)
 
-- **`verified-here` = run by us on Joel's box**, scoped by the
+- **`verified-here` = run by us on the reference system**, scoped by the
   evidence note. VLC 3.0.24 intel64 GUI window/menus/playlist
   verified 2026-12-30 under Darling nightly 20261228
   (screenshot); local-file playback/audio not yet checked.
-  Transmission 4.1.5 window verified same day on Joel's screen
+  Transmission 4.1.5 window verified same day on the reference display
   (missing arrow.up/arrow.down SF Symbol images); preferences
   and torrent transfer not yet checked.
   `partial` = tested here, part-way only: Audacity 4.0.2 x86_64
@@ -59,7 +59,7 @@ Upstream sources:
 
 | status | meaning |
 |---|---|
-| `verified-here` | GUI run by us on Joel's box; evidence note scopes what was checked |
+| `verified-here` | GUI run by us on the reference system; evidence note scopes what was checked |
 | `partial` | tested here, part-way only (splash/no main window); not usable yet |
 | `reported-upstream` | Darling reported it running (Dec 2026); not run/verified by us |
 | `try-first` | untested; shape (small, offline, bundled toolkit) says try early |

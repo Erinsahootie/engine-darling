@@ -1,7 +1,7 @@
 Subject: [universal] mark tree as carrying Universal local patchset
 Status: ready
 Framework: none
-Source: Joel 2026-12-30, patches without upstream yet
+Source: 2026-12-30, patches without upstream yet
 
 diff --git a/universal-patches/README.md b/universal-patches/README.md
 new file mode 100644

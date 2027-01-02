@@ -1,7 +1,7 @@
-# Darling patch wiring 0000-0010 (Joel's SSD rebuild)
+# Darling patch wiring 0000-0010 (the maintainers' SSD rebuild)
 
-Prep 2026-12-30 while Joel away. SSD clone `~/darling-src-ssd` on
-Joel's box is done; patches NOT yet applied there, build not started.
+Prep 2026-12-30 while unattended. SSD clone `~/darling-src-ssd` on
+the reference system is done; patches NOT yet applied there, build not started.
 Patches only add stub files — `scripts/wire-darling-patches.py` adds
 each stub to its framework CMakeLists SOURCES, after a grep-absent
 check per symbol/class/selector. Already-defined = SKIP + report,
@@ -19,7 +19,7 @@ AppKit wiring landed. NOT yet run on a real tree.
 |0000|universal-patches/README.md|— marker only|—|
 |0001|src/frameworks/CoreImage/universal-constants.c|src/frameworks/CoreImage/CMakeLists.txt|each kCIAttribute*; present ones trimmed from stub (CIFilter.m already defines most, #4443 — only kCIAttributeIdentity known missing)|
 |0002|src/private-frameworks/libMobileGestalt/universal-stubs.c|src/libMobileGestalt/CMakeLists.txt|MGCopyAnswer/MGGetBoolAnswer/MGGetSInt32Answer in src/libMobileGestalt — expected SKIP, family exists|
-|0003|src/frameworks/Carbon/HIToolbox/universal-tis-stubs.c|src/frameworks/Carbon/HIToolbox/CMakeLists.txt, after verified anchor `src/Keyboards.cpp`|TISCopyInputMethodKeyboardLayoutOverride in Carbon — absent on Joel's box 2026-12-30|
+|0003|src/frameworks/Carbon/HIToolbox/universal-tis-stubs.c|src/frameworks/Carbon/HIToolbox/CMakeLists.txt, after verified anchor `src/Keyboards.cpp`|TISCopyInputMethodKeyboardLayoutOverride in Carbon — absent on the reference system 2026-12-30|
 |0004|src/frameworks/Metal/universal-metal-fallback.c|src/external/metal/CMakeLists.txt (darling-metal submodule) by relative path|MTLCreateSystemDefaultDevice/MTLCopyAllDevices — expected SKIP, real Metal defines them; do not force|
 |0005|src/frameworks/AppKit/universal-nswindow-titlebar.m|src/external/cocotron/AppKit/CMakeLists.txt by relative path `../../../frameworks/AppKit/...`|titlebar selectors in cocotron AppKit — category would shadow real impls, any present = SKIP|
 |0006|src/frameworks/AppKit/universal-appkit-stubs.m|same cocotron AppKit CMakeLists, relative path|NSStoryboardSegue @implementation, _setIsAlternateDespiteNonmatchingModifiers, _setCanAnimateScrolls (NSEvent context too generic to grep, gated by the others)|
@@ -36,11 +36,11 @@ by stub basename/relative path. Exit 2 if a stub file is missing
 rejected loud (a `--dryrun` typo must never silently become a real
 wire); skips never fail the run.
 
-## Paste sequence (Joel home; after engine-darling push card tapped)
+## Paste sequence (reference system; after engine-darling push card tapped)
 
 ```bash
 cd ~/darling-src-ssd && git lfs install && git submodule foreach 'git lfs pull 2>/dev/null; true' >/dev/null 2>&1; echo lfs-done
-cd /media/infektedpc/1TB/Workspace/engine-darling && git pull -q && sh scripts/apply-darling-patches.sh --all ~/darling-src-ssd; echo APPLY:$?
+cd /media/user/1TB/Workspace/engine-darling && git pull -q && sh scripts/apply-darling-patches.sh --all ~/darling-src-ssd; echo APPLY:$?
 python3 scripts/wire-darling-patches.py --dry-run ~/darling-src-ssd
 python3 scripts/wire-darling-patches.py ~/darling-src-ssd; echo WIRE:$?
 git -C ~/darling-src-ssd diff --stat; git -C ~/darling-src-ssd status --short | head -30

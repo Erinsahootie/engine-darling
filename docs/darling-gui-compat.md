@@ -20,7 +20,7 @@ specific machine.
    There is no Rosetta on this side of the fence.
 2. **Darling present, but not on PATH.** Darling's packages install
    under `/opt/darling/bin`, which is not reliably on the probe
-   process's PATH (seen on Joel's box 2026-12-29). The crate probes
+   process's PATH (seen on the reference system 2026-12-29). The crate probes
    known locations after PATH; the check script mirrors that list so
    its report and the crate's plan cannot disagree about presence.
 3. **Host library soname skew.** Darling's own binaries link host
@@ -209,7 +209,7 @@ behaviour. The flow:
   `gui_ready: false` with both reasons, and found the host
   ffmpeg/jpeg sonames. The on-box proof — Darling present under
   `/opt/darling`, real display, a real `.app` window — is still
-  owed on Joel's machine, and this doc should be corrected against
+  owed on the reference machine, and this doc should be corrected against
   that run rather than trusted over it.
 - Nothing here widens guardian defaults, approves `ask`
   capabilities, or changes routing. Packaging convenience never

@@ -1,6 +1,6 @@
 # Darling missing-symbols batch (one rebuild)
 
-Joel 2026-12-30: lookup all missing symbols, add in one round,
+Direction (2026-12-30): lookup all missing symbols, add in one round,
 rebuild once. Batch 0006-0010 added to existing 0001-0005.
 All experimental, additive files, wire each into named
 framework CMakeLists, verify absent first (duplicate/shadow).
@@ -33,7 +33,7 @@ framework CMakeLists, verify absent first (duplicate/shadow).
 - NSRemoteView/ViewBridge save panels: XPC service, not stub.
 - QuickTime framework (#1664): whole framework missing.
 
-## One-rebuild checklist (Joel box, build already running)
+## One-rebuild checklist (reference system, build already running)
 Current build has only 0003 wired. Do NOT restart it blindly:
 let it finish, test KeePassXC. If still 139, next build:
 1. git pull engine-darling; apply --all patches to darling-src

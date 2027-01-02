@@ -78,7 +78,7 @@ impl Fixture {
             .env("HOME", &self.home)
             .env("PATH", path)
             // Hermetic probe: no known-location fallback, or a box
-            // with real Darling in /opt/darling/bin (Joel's) makes
+            // with real Darling in /opt/darling/bin (reference system) makes
             // the "without darling" test spawn the real thing.
             .env("UNIVERSAL_DARLING_DIRS", "")
             .output()
@@ -278,7 +278,7 @@ fn execute_without_accept_guardian_ask_refuses_and_creates_nothing() {
 #[test]
 fn execute_with_overlong_prefix_refuses_before_spawning() {
     // darlingserver socket = $DPREFIX/.darlingserver.sock must fit
-    // sun_path (107 bytes). Joel's box 2026-12-30: a 119-byte
+    // sun_path (107 bytes). the reference system 2026-12-30: a 119-byte
     // socket path half-created a prefix, then darlingserver died.
     let fx = fixture("longprefix");
     let prefix = fx
@@ -296,14 +296,14 @@ fn execute_with_overlong_prefix_refuses_before_spawning() {
     assert!(engine_darling::prefix_socket_too_long(&fitted).is_none());
     assert!(fitted.starts_with(long_home.join(".u").join("d")));
     let normal = engine_darling::default_container_dir_fitting(
-        Path::new("/home/infektedpc"),
+        Path::new("/home/user"),
         "echo",
         "a256148a11550f80",
     );
     assert_eq!(
         normal,
         engine_darling::default_container_dir(
-            Path::new("/home/infektedpc"),
+            Path::new("/home/user"),
             "echo",
             "a256148a11550f80"
         )

@@ -18,6 +18,8 @@
 //! `arch:"aarch64"`). The guardian crate still spells these
 //! `mach-o` / `arm64`, so descriptors also carry `guardian_format` /
 //! `guardian_arch` for it; do not feed spec names to guardian yet.
+//! Headless engine: probe/plan JSON is surfaced by the launcher
+//! and GUI; this crate draws no UI.
 
 use std::ffi::OsStr;
 use std::fmt;
@@ -78,6 +80,7 @@ pub fn guardian_arch_name(cputype: u32) -> &'static str {
     }
 }
 
+/// Address width in bits for a Mach-O CPU type.
 pub fn arch_bits(cputype: u32) -> u32 {
     match cputype {
         CPU_TYPE_X86_64 | CPU_TYPE_ARM64 | CPU_TYPE_POWERPC64 => 64,
@@ -87,7 +90,7 @@ pub fn arch_bits(cputype: u32) -> u32 {
 }
 
 /// Spec §5 foreign-engine guardian defaults (assumption in the spec,
-/// Erin to confirm), in spec capability/verdict vocabulary. Note the
+/// maintainer confirmation pending), in spec capability/verdict vocabulary. Note the
 /// guardian crate's own vocabulary differs (`fs-home`/`net`/
 /// `exec-child`, `allow`/`warn`/`deny`); these verdicts are the
 /// plan's §6 record, not a guardian-crate request.
@@ -107,7 +110,7 @@ pub const GUARDIAN_DEFAULTS: &[(&str, &str)] = &[
 /// `darling`. An unresolved `ask` must never be silently approved
 /// by `--execute`: the CLI requires `--accept-guardian-ask` (the
 /// user's explicit allow-once answer), mirroring engine-dos.
-/// This does not decide the defaults — Erin confirmation is
+/// This does not decide the defaults — maintainer confirmation is
 /// still open — it only refuses to pre-answer them.
 pub fn guardian_ask_capabilities() -> Vec<&'static str> {
     GUARDIAN_DEFAULTS
@@ -117,6 +120,7 @@ pub fn guardian_ask_capabilities() -> Vec<&'static str> {
         .collect()
 }
 
+/// Guardian capability request as JSON, consumed by the guardian/UI ask flow.
 pub fn guardian_json() -> String {
     let inner: Vec<String> = GUARDIAN_DEFAULTS
         .iter()
@@ -253,6 +257,7 @@ pub enum Kind {
 }
 
 impl Kind {
+    /// Stable string form used in JSON reports and the UI.
     pub fn as_str(&self) -> &'static str {
         match self {
             Kind::Thin32 => "thin32",
@@ -274,12 +279,15 @@ pub struct Slice {
 }
 
 impl Slice {
+    /// Architecture name for JSON reports and the UI.
     pub fn arch(&self) -> &'static str {
         arch_name(self.cputype)
     }
+    /// Whether this slice is x86_64.
     pub fn is_x86_64(&self) -> bool {
         self.cputype == CPU_TYPE_X86_64
     }
+    /// Whether this slice is i386.
     pub fn is_i386(&self) -> bool {
         self.cputype == CPU_TYPE_X86
     }
@@ -288,6 +296,7 @@ impl Slice {
     pub fn is_routable(&self) -> bool {
         self.is_x86_64() || self.is_i386()
     }
+    /// Address width in bits.
     pub fn bits(&self) -> u32 {
         arch_bits(self.cputype)
     }
@@ -303,10 +312,12 @@ pub struct MachO {
 }
 
 impl MachO {
+    /// The slice selected for routing.
     pub fn selected_slice(&self) -> &Slice {
         &self.slices[self.selected]
     }
 
+    /// Render as JSON; this is the contract the launcher and GUI consume.
     pub fn to_json(&self) -> String {
         let slices: Vec<String> = self
             .slices
@@ -337,6 +348,7 @@ impl MachO {
     }
 }
 
+/// Read a 32-bit integer at an offset, honouring byte order.
 fn u32_at(bytes: &[u8], off: usize, big_endian: bool) -> Result<u32, Error> {
     let b = bytes.get(off..off + 4).ok_or(Error::Truncated {
         what: "header field",
@@ -349,6 +361,7 @@ fn u32_at(bytes: &[u8], off: usize, big_endian: bool) -> Result<u32, Error> {
     })
 }
 
+/// Read a 64-bit integer at an offset, honouring byte order.
 fn u64_at(bytes: &[u8], off: usize, big_endian: bool) -> Result<u64, Error> {
     let b = bytes.get(off..off + 8).ok_or(Error::Truncated {
         what: "header field",
@@ -379,9 +392,11 @@ pub struct Descriptor {
 }
 
 impl Descriptor {
+    /// Whether this binary may proceed to a launch plan.
     pub fn routable(&self) -> bool {
         self.route == "darling"
     }
+    /// Format name in guardian vocabulary.
     pub fn guardian_format(&self) -> &'static str {
         if self.format == "macho" {
             "mach-o"
@@ -389,6 +404,7 @@ impl Descriptor {
             "unknown"
         }
     }
+    /// Architecture name in guardian vocabulary.
     pub fn guardian_arch(&self) -> &'static str {
         // Guardian darling rule takes Mach-O x86_64 and i386; this
         // engine matches it. Name the same slice the descriptor
@@ -404,6 +420,7 @@ impl Descriptor {
             None => "unknown",
         }
     }
+    /// Render as JSON; this is the contract the launcher and GUI consume.
     pub fn to_json(&self) -> String {
         let slices: Vec<String> = self
             .slices
@@ -431,10 +448,12 @@ impl Descriptor {
     }
 }
 
+/// Parse a full Mach-O descriptor from file bytes.
 pub fn descriptor(bytes: &[u8]) -> Result<Descriptor, Error> {
     descriptor_prefix(bytes, bytes.len() as u64)
 }
 
+/// Parse a Mach-O descriptor from a file prefix plus total length.
 pub fn descriptor_prefix(bytes: &[u8], file_len: u64) -> Result<Descriptor, Error> {
     match parse_all(bytes, file_len) {
         Ok((kind, slices)) => {
@@ -497,6 +516,7 @@ pub fn parse_prefix(bytes: &[u8], file_len: u64) -> Result<MachO, Error> {
     select_routable(kind, slices)
 }
 
+/// Parse all slices of a Mach-O file.
 fn parse_all(bytes: &[u8], file_len: u64) -> Result<(Kind, Vec<Slice>), Error> {
     if bytes.len() < 4 {
         return Err(Error::TooShort { len: bytes.len() });
@@ -515,6 +535,7 @@ fn parse_all(bytes: &[u8], file_len: u64) -> Result<(Kind, Vec<Slice>), Error> {
     }
 }
 
+/// Select the routable slice, or explain why none is.
 fn select_routable(kind: Kind, slices: Vec<Slice>) -> Result<MachO, Error> {
     // Prefer x86_64, fall back to i386; arm64/ppc-only binaries are
     // refused (vm-later via descriptor, never planned here).
@@ -531,6 +552,7 @@ fn select_routable(kind: Kind, slices: Vec<Slice>) -> Result<MachO, Error> {
     }
 }
 
+/// Parse a thin Mach-O header.
 fn parse_thin(
     bytes: &[u8],
     file_len: u64,
@@ -559,6 +581,7 @@ fn parse_thin(
     Ok((if is64 { Kind::Thin64 } else { Kind::Thin32 }, vec![slice]))
 }
 
+/// Parse a fat Mach-O header and its slice table.
 fn parse_fat(
     bytes: &[u8],
     file_len: u64,
@@ -704,12 +727,15 @@ pub struct DarlingProbe {
 }
 
 impl DarlingProbe {
+    /// Whether the probed component was found.
     pub fn found(&self) -> bool {
         self.darling.is_some()
     }
+    /// Whether the Darling shell entry point is available.
     pub fn shell_available(&self) -> bool {
         self.darling.is_some() || self.darling_shell_binary.is_some()
     }
+    /// Render as JSON; this is the contract the launcher and GUI consume.
     pub fn to_json(&self) -> String {
         format!(
             "{{\"darling\":{},\"darling_shell\":{},\"shell_available\":{}}}",
@@ -720,6 +746,7 @@ impl DarlingProbe {
     }
 }
 
+/// Find an executable by name on a PATH value.
 fn find_on_path(name: &str, path_env: &OsStr) -> Option<PathBuf> {
     for dir in std::env::split_paths(path_env) {
         let cand = dir.join(name);
@@ -730,6 +757,7 @@ fn find_on_path(name: &str, path_env: &OsStr) -> Option<PathBuf> {
     None
 }
 
+/// Find an executable by name in the given directories.
 fn find_in_dirs(name: &str, dirs: &[PathBuf]) -> Option<PathBuf> {
     dirs.iter()
         .map(|dir| dir.join(name))
@@ -738,7 +766,7 @@ fn find_in_dirs(name: &str, dirs: &[PathBuf]) -> Option<PathBuf> {
 
 /// Directories probed when `darling`/`darling-shell` are not on
 /// PATH. Darling's own packages install under `/opt/darling/bin`
-/// (seen on Joel's Trixie box, 2026-12-29: `command -v darling`
+/// (seen on the reference Trixie system, 2026-12-29: `command -v darling`
 /// found it there while a PATH-only probe returned null — the
 /// interactive shell had it on PATH, the probe process did not
 /// reliably). The rest are the usual system/local bin dirs, plus
@@ -748,7 +776,7 @@ pub fn known_darling_dirs() -> Vec<PathBuf> {
     // (empty = no fallback, PATH only). Hermetic seam for tests
     // on a box where Darling really is installed under /opt —
     // without it, a "no darling" test spawns the real thing
-    // (Joel's box, 2026-12-30) — and a user escape hatch.
+    // (the reference system, 2026-12-30) — and a user escape hatch.
     if let Some(dirs) = std::env::var_os("UNIVERSAL_DARLING_DIRS") {
         return std::env::split_paths(&dirs)
             .filter(|p| !p.as_os_str().is_empty())
@@ -773,6 +801,7 @@ pub fn known_darling_dirs() -> Vec<PathBuf> {
 }
 
 #[cfg(unix)]
+/// Whether the path is a regular file with an execute bit.
 fn is_executable_file(p: &Path) -> bool {
     use std::os::unix::fs::PermissionsExt;
     std::fs::metadata(p)
@@ -781,6 +810,7 @@ fn is_executable_file(p: &Path) -> bool {
 }
 
 #[cfg(not(unix))]
+/// Whether the path is a regular file with an execute bit.
 fn is_executable_file(p: &Path) -> bool {
     p.is_file()
 }
@@ -823,7 +853,7 @@ pub fn probe_darling_in(path_env: Option<&OsStr>, fallback_dirs: &[PathBuf]) -> 
 /// inherited blindly. Display/session vars pass through because HOME
 /// is remapped into the container: without `XAUTHORITY` the default
 /// `~/.Xauthority` lookup misses the real cookie ("Authorization
-/// required", no window — engine-dos on Joel's box 2026-12-29), and
+/// required", no window — engine-dos on the reference system 2026-12-29), and
 /// without `XDG_RUNTIME_DIR` the Wayland/Pulse sockets are
 /// unreachable. `PULSE_SERVER` passes only when already set.
 pub const ENV_ALLOWLIST: &[&str] = &[
@@ -838,6 +868,7 @@ pub const ENV_ALLOWLIST: &[&str] = &[
     "PULSE_SERVER",
 ];
 
+/// Whether an environment variable may pass to the guest process.
 pub fn env_allowed(name: &str) -> bool {
     ENV_ALLOWLIST.contains(&name) || name.starts_with("LC_")
 }
@@ -865,22 +896,26 @@ impl Default for Fnv1a64 {
 }
 
 impl Fnv1a64 {
+    /// Construct a new value with the given fields.
     pub fn new() -> Self {
         Fnv1a64 {
             hash: 0xcbf2_9ce4_8422_2325,
         }
     }
+    /// Feed more bytes into the running hash.
     pub fn update(&mut self, bytes: &[u8]) {
         for &b in bytes {
             self.hash ^= b as u64;
             self.hash = self.hash.wrapping_mul(0x0000_0100_0000_01b3);
         }
     }
+    /// Finish the hash and render it as hex.
     pub fn finish_hex(&self) -> String {
         format!("{:016x}", self.hash)
     }
 }
 
+/// Make an app name safe for use in prefix paths.
 fn sanitize_app(app: &str) -> String {
     let cleaned: String = app
         .chars()
@@ -951,13 +986,14 @@ pub fn default_prefix(home: &Path) -> PathBuf {
 
 /// Darling's server socket inside the prefix. Unix `sun_path` is
 /// 108 bytes including the NUL, so the socket path must fit in
-/// 107 bytes or darlingserver exits during prefix setup (Joel's
-/// box, 2026-12-30: 119-byte test prefix). Detect before spawning
+/// 107 bytes or darlingserver exits during prefix setup (reference system,
+///  2026-12-30: 119-byte test prefix). Detect before spawning
 /// — and before creating anything — instead of letting Darling
 /// half-create a prefix and die.
 pub const DARLING_SOCKET_NAME: &str = ".darlingserver.sock";
 pub const MAX_SOCKET_PATH_BYTES: usize = 107;
 
+/// Server socket path inside a prefix (subject to the `sun_path` limit).
 pub fn darling_socket_path(prefix: &Path) -> PathBuf {
     prefix.join(DARLING_SOCKET_NAME)
 }
@@ -979,7 +1015,7 @@ pub fn prefix_socket_too_long(prefix: &Path) -> Option<(PathBuf, usize)> {
 /// Ensure the parent directory of the container (`DPREFIX`) exists,
 /// creating it (and any missing ancestors) if needed, and return it.
 ///
-/// On-box proof (Joel's box, 2026-12-28): `plan --execute` failed
+/// On-box proof (the reference system, 2026-12-28): `plan --execute` failed
 /// because Darling cannot create
 /// `~/.universal/containers/darling/echo-<hash>` when
 /// `~/.universal/containers/darling/` does not exist yet; creating
@@ -1067,6 +1103,7 @@ pub struct LaunchPlan {
 }
 
 impl LaunchPlan {
+    /// Whether this plan can execute as built.
     pub fn runnable(&self) -> bool {
         self.probe.found()
     }
@@ -1113,6 +1150,7 @@ impl LaunchPlan {
         ))
     }
 
+    /// Assemble the launch plan from its parts.
     fn assemble(
         binary: PathBuf,
         guest: String,
@@ -1186,6 +1224,7 @@ impl LaunchPlan {
         }
     }
 
+    /// Render as JSON; this is the contract the launcher and GUI consume.
     pub fn to_json(&self) -> String {
         let argv: Vec<String> = self.argv.iter().map(|a| json_str(a)).collect();
         let env: Vec<String> = self
@@ -1220,6 +1259,7 @@ impl LaunchPlan {
     }
 }
 
+/// Render an optional path as JSON (string or null).
 fn opt_path_json(p: &Option<PathBuf>) -> String {
     match p {
         Some(p) => json_str(&p.display().to_string()),

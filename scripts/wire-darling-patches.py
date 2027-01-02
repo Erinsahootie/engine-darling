@@ -12,9 +12,9 @@ never wired blindly.
 Idempotent: re-running changes nothing (already-wired stubs and
 already-trimmed 0001 are detected). --dry-run prints the plan only.
 
-Layout facts this encodes (verified 2026-12-30, Joel's box + issues):
+Layout facts this encodes (verified 2026-12-30, the reference system + issues):
 - 0003 HIToolbox: src/frameworks/Carbon/HIToolbox/CMakeLists.txt,
-  anchor `src/Keyboards.cpp` (wired by hand on Joel's box, worked).
+  anchor `src/Keyboards.cpp` (wired by hand on the reference system, worked).
 - AppKit lives in the cocotron submodule:
   src/external/cocotron/AppKit/CMakeLists.txt -- the 0005/0006 stub
   files land in src/frameworks/AppKit/, so they are wired by

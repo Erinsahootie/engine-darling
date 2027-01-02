@@ -21,7 +21,7 @@ index 0000000..0000000
 + * method's keyboard layout, or NULL when there is none. Darling
 + * has no input-method override, so NULL is correct, not a fake.
 + *
-+ * KeePassXC 2.8.0 (Qt 6.11) segfaulted on Joel's box 2026-12-30
++ * KeePassXC 2.8.0 (Qt 6.11) segfaulted on the reference system 2026-12-30
 + * with NO dyld error, so this is a candidate, not a proven cause:
 + * a dlopen'd platform plugin failing to load can surface later
 + * and uglier than a clean dyld abort.

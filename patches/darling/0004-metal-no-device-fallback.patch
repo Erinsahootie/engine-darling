@@ -23,7 +23,7 @@ index 0000000..0000000
 + * and forces that fallback.
 + *
 + * KeePassXC 2.8.0 links Metal + OpenGL and segfaulted pre-window
-+ * on Joel's box 2026-12-30 (exit 139, no dyld error). Candidate,
++ * on the reference system 2026-12-30 (exit 139, no dyld error). Candidate,
 + * not proven: first try QSG_RHI_BACKEND=opengl / software and
 + * QT_OPENGL=software with no rebuild; if that reaches a window,
 + * this patch is the permanent form of the same workaround.
